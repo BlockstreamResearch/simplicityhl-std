@@ -1,3 +1,4 @@
+use simplex::either::Either;
 use simplex::simplicityhl::elements::AssetEntropy;
 use simplex::simplicityhl::elements::Txid;
 
@@ -26,6 +27,14 @@ enum FunctionToTest {
     GetIssuanceAssetId,
     GetReissuanceToken,
     GetIssuanceEntropy,
+    GetIssuanceAssetAmount,
+    // Currently, the happy path for the confidential amount of issuance or reissuance cannot be tested due to simplex limitations
+    GetIssuanceAssetAmountConfidential,
+    GetIssuanceAssetAmountExplicit,
+    GetReissuanceTokenAmount,
+    // Currently, the happy path for the confidential amount of issuance cannot be tested due to simplex limitations
+    GetReissuanceTokenAmountConfidential,
+    GetReissuanceTokenAmountExplicit,
 }
 
 const DEFAULT_ISSUANCE_INDEX: u32 = 1;
@@ -51,6 +60,9 @@ fn case(function: FunctionToTest) -> Case {
             expected_kind: None,
             expected_bool: false,
             expected_u256: None,
+            expected_amount: None,
+            expected_confidential_amount: (0, [0; 32]),
+            expected_explicit_amount: 0,
         },
         funding_txid: None,
         issuance_amount: 0,
@@ -102,8 +114,20 @@ impl Case {
         self
     }
 
-    /// `expect: the optional 256-bit value (asset ID, token ID or entropy) the arm should return.
-    fn expect(mut self, expected_u256: Option<[u8; 32]>) -> Self {
+    /// `expected_amount`: the Amount1 option the arm should report.
+    fn expected_amount(mut self, expected_amount: Option<Either<(u8, [u8; 32]), u64>>) -> Self {
+        self.witness.expected_amount = expected_amount;
+        self
+    }
+
+    /// `expected_explicit_amount`: the u64 the arm should report.
+    fn expected_explicit_amount(mut self, expected_explicit_amount: u64) -> Self {
+        self.witness.expected_explicit_amount = expected_explicit_amount;
+        self
+    }
+
+    /// `expected_u256``: the optional 256-bit value (asset ID, token ID or entropy) the arm should return.
+    fn expected_u256(mut self, expected_u256: Option<[u8; 32]>) -> Self {
         self.witness.expected_u256 = expected_u256;
         self
     }
@@ -203,7 +227,7 @@ fn kind_of_issuance_issuance_with_token(context: simplex::TestContext) -> anyhow
 }
 
 #[simplex::test]
-fn kind_of_issuance_no_issuance_false(context: simplex::TestContext) -> anyhow::Result<()> {
+fn kind_of_issuance_no_issuance(context: simplex::TestContext) -> anyhow::Result<()> {
     let contract_hash: [u8; 32] = rand::random();
 
     case(KindOfIssuance)
@@ -215,7 +239,7 @@ fn kind_of_issuance_no_issuance_false(context: simplex::TestContext) -> anyhow::
 }
 
 #[simplex::test]
-fn kind_of_issuance_nonexistent_input_false(context: simplex::TestContext) -> anyhow::Result<()> {
+fn kind_of_issuance_nonexistent_input(context: simplex::TestContext) -> anyhow::Result<()> {
     let input_index = u32::MAX;
     let contract_hash: [u8; 32] = rand::random();
 
@@ -379,7 +403,7 @@ fn get_issuance_asset_id(context: simplex::TestContext) -> anyhow::Result<()> {
         .funding_txid(txid)
         .issuance_amount(100)
         .token_amount(0)
-        .expect(Some(asset_id))
+        .expected_u256(Some(asset_id))
         .run(&context, contract_hash)
 }
 
@@ -394,7 +418,7 @@ fn get_issuance_asset_id_with_token(context: simplex::TestContext) -> anyhow::Re
         .index(DEFAULT_ISSUANCE_INDEX)
         .funding_txid(txid)
         .token_amount(10)
-        .expect(Some(asset_id))
+        .expected_u256(Some(asset_id))
         .run(&context, contract_hash)
 }
 
@@ -410,7 +434,7 @@ fn get_issuance_asset_id_from_reissuance(context: simplex::TestContext) -> anyho
         .funding_txid(txid)
         .token_amount(10)
         .amount_to_reissue(100)
-        .expect(Some(asset_id))
+        .expected_u256(Some(asset_id))
         .run(&context, contract_hash)
 }
 
@@ -422,7 +446,7 @@ fn get_issuance_asset_id_no_issuance(context: simplex::TestContext) -> anyhow::R
         .index(DEFAULT_ISSUANCE_INDEX)
         .issuance_amount(0)
         .token_amount(0)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
 }
 
@@ -434,7 +458,7 @@ fn get_issuance_asset_id_nonexistent_input(context: simplex::TestContext) -> any
     case(GetIssuanceAssetId)
         .index(input_index)
         .issuance_amount(100)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
 }
 
@@ -451,7 +475,7 @@ fn get_reissuance_token(context: simplex::TestContext) -> anyhow::Result<()> {
         .issuance_amount(1)
         .token_amount(10)
         .amount_to_reissue(100)
-        .expect(Some(token_id))
+        .expected_u256(Some(token_id))
         .run(&context, contract_hash)
 }
 
@@ -467,7 +491,7 @@ fn get_reissuance_token_from_issuance(context: simplex::TestContext) -> anyhow::
         .funding_txid(txid)
         .issuance_amount(100)
         .amount_to_reissue(0)
-        .expect(Some(token_id))
+        .expected_u256(Some(token_id))
         .run(&context, contract_hash)
 }
 
@@ -486,7 +510,7 @@ fn get_reissuance_token_from_issuance_with_token(
         .issuance_amount(100)
         .token_amount(10)
         .amount_to_reissue(0)
-        .expect(Some(token_id))
+        .expected_u256(Some(token_id))
         .run(&context, contract_hash)
 }
 
@@ -498,7 +522,7 @@ fn get_reissuance_token_no_issuance(context: simplex::TestContext) -> anyhow::Re
         .index(DEFAULT_ISSUANCE_INDEX)
         .issuance_amount(0)
         .token_amount(0)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
 }
 
@@ -511,7 +535,7 @@ fn get_reissuance_token_nonexistent_input(context: simplex::TestContext) -> anyh
         .index(input_index)
         .issuance_amount(0)
         .token_amount(100)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
 }
 
@@ -527,7 +551,7 @@ fn get_issuance_entropy_new_issuance(context: simplex::TestContext) -> anyhow::R
         .issuance_amount(10)
         .token_amount(0)
         .amount_to_reissue(0)
-        .expect(Some(expected_entropy.to_byte_array()))
+        .expected_u256(Some(expected_entropy.to_byte_array()))
         .run(&context, contract_hash)
 }
 
@@ -545,7 +569,7 @@ fn get_issuance_entropy_new_issuance_with_token(
         .issuance_amount(10)
         .token_amount(100)
         .amount_to_reissue(0)
-        .expect(Some(expected_entropy.to_byte_array()))
+        .expected_u256(Some(expected_entropy.to_byte_array()))
         .run(&context, contract_hash)
 }
 
@@ -561,7 +585,7 @@ fn get_issuance_entropy_reissuance(context: simplex::TestContext) -> anyhow::Res
         .issuance_amount(0)
         .token_amount(100)
         .amount_to_reissue(1000)
-        .expect(Some(expected_entropy.to_byte_array()))
+        .expected_u256(Some(expected_entropy.to_byte_array()))
         .run(&context, contract_hash)
 }
 
@@ -573,7 +597,7 @@ fn get_issuance_entropy_no_issuance(context: simplex::TestContext) -> anyhow::Re
         .index(DEFAULT_ISSUANCE_INDEX)
         .issuance_amount(0)
         .token_amount(0)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
 }
 
@@ -586,6 +610,436 @@ fn get_issuance_entropy_nonexistent_input(context: simplex::TestContext) -> anyh
         .index(input_index)
         .issuance_amount(100)
         .token_amount(0)
-        .expect(None)
+        .expected_u256(None)
         .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_from_issuance(context: simplex::TestContext) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 10;
+
+    case(GetIssuanceAssetAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .expected_amount(Some(Either::Right(issuance_amount)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_from_reissuance(context: simplex::TestContext) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let amount_to_reissue = 1000;
+
+    case(GetIssuanceAssetAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(100)
+        .amount_to_reissue(amount_to_reissue)
+        .expected_amount(Some(Either::Right(amount_to_reissue)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_from_issuance_with_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 10;
+
+    case(GetIssuanceAssetAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .token_amount(10)
+        .amount_to_reissue(0)
+        .expected_amount(Some(Either::Right(issuance_amount)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_from_issuance_with_only_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 0;
+
+    case(GetIssuanceAssetAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .token_amount(10)
+        .amount_to_reissue(0)
+        .expected_amount(Some(Either::Right(issuance_amount)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_no_issuance(context: simplex::TestContext) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expected_amount(None)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmount)
+        .index(input_index)
+        .issuance_amount(0)
+        .token_amount(100)
+        .expected_amount(None)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_confidential_issuance_amount_is_explicit(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 10;
+
+    case(GetIssuanceAssetAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .token_amount(100)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_confidential_reissuance_amount_is_explicit(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let amount_to_reissue = 100;
+
+    case(GetIssuanceAssetAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(1)
+        .token_amount(10)
+        .amount_to_reissue(amount_to_reissue)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_confidential_no_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_confidential_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmountConfidential)
+        .index(input_index)
+        .issuance_amount(0)
+        .token_amount(100)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_from_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 10;
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .expected_explicit_amount(issuance_amount)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_from_reissuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let amount_to_reissue = 1000;
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(100)
+        .amount_to_reissue(amount_to_reissue)
+        .expected_explicit_amount(amount_to_reissue)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_from_issuance_with_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 10;
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .token_amount(10)
+        .amount_to_reissue(0)
+        .expected_explicit_amount(issuance_amount)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_from_issuance_with_only_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let issuance_amount = 0;
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(issuance_amount)
+        .token_amount(10)
+        .amount_to_reissue(0)
+        .expected_explicit_amount(issuance_amount)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_no_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_issuance_asset_amount_explicit_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetIssuanceAssetAmountExplicit)
+        .index(input_index)
+        .issuance_amount(0)
+        .token_amount(100)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_without_token(context: simplex::TestContext) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 0;
+
+    case(GetReissuanceTokenAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .expected_amount(Some(Either::Right(token_amount)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_from_reissuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 1000000;
+
+    case(GetReissuanceTokenAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .amount_to_reissue(100)
+        .expected_amount(Some(Either::Right(0))) // constant for reissuance
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_from_issuance_with_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 100;
+
+    case(GetReissuanceTokenAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .amount_to_reissue(0)
+        .expected_amount(Some(Either::Right(token_amount)))
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_no_issuance(context: simplex::TestContext) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmount)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expected_amount(None)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmount)
+        .index(input_index)
+        .issuance_amount(0)
+        .token_amount(100000)
+        .expected_amount(None)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_confidential_token_amount_is_explicit(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 100;
+
+    case(GetReissuanceTokenAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_confidential_reissuance_amount_is_explicit(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 100;
+
+    case(GetReissuanceTokenAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .amount_to_reissue(10000000)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_confidential_no_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmountConfidential)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_confidential_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmountConfidential)
+        .index(input_index)
+        .issuance_amount(1)
+        .token_amount(1)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_explicit_from_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .expected_explicit_amount(0)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_explicit_from_reissuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 1000000000;
+
+    case(GetReissuanceTokenAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(10)
+        .token_amount(token_amount)
+        .amount_to_reissue(1)
+        .expected_explicit_amount(0) // constant for reissuance
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_explicit_from_issuance_with_token(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+    let token_amount = 1000;
+
+    case(GetReissuanceTokenAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(1)
+        .token_amount(token_amount)
+        .amount_to_reissue(0)
+        .expected_explicit_amount(token_amount)
+        .run(&context, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_explicit_no_issuance(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmountExplicit)
+        .index(DEFAULT_ISSUANCE_INDEX)
+        .issuance_amount(0)
+        .token_amount(0)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
+}
+
+#[simplex::test]
+fn get_reissuance_token_amount_explicit_nonexistent_input(
+    context: simplex::TestContext,
+) -> anyhow::Result<()> {
+    let input_index = u32::MAX;
+    let contract_hash: [u8; 32] = rand::random();
+
+    case(GetReissuanceTokenAmountExplicit)
+        .index(input_index)
+        .issuance_amount(0)
+        .token_amount(100)
+        .expecting(&context, Expect::PrunedBranch, contract_hash)
 }

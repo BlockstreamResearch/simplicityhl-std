@@ -473,42 +473,84 @@
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Option<bool>",
-    "description": "Returns Some(is_reissuance) if the specified input exists and has an issuance or reissuance, None otherwise. Some(false) is an issuance, Some(true) is a reissuance."
+    "description": "Return Some(is_reissuance) if the specified input exists and has an issuance or reissuance, None otherwise. Some(false) is an issuance, Some(true) is a reissuance."
   },
   {
     "simplicityhl_name": "is_issuance",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "bool",
-    "description": "Returns true if the specified input exists and has a new issuance, false otherwise."
+    "description": "Return true if the specified input exists and has a new issuance, false otherwise."
   },
   {
     "simplicityhl_name": "is_reissuance",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "bool",
-    "description": "Returns true if the specified input exists and has a reissuance, false otherwise."
+    "description": "Return true if the specified input exists and has a reissuance, false otherwise."
   },
   {
     "simplicityhl_name": "get_issuance_asset_id",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Option<ExplicitAsset>",
-    "description": "Returns `Some(asset_id)` of the asset issued or reissued by the specified input, or `None` if the input has no issuance or reissuance or does not exist."
+    "description": "Return `Some(asset_id)` of the asset issued or reissued by the specified input, or `None` if the input has no issuance or reissuance or does not exist."
   },
   {
     "simplicityhl_name": "get_reissuance_token",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Option<ExplicitAsset>",
-    "description": "Returns `Some(token_id)` of the reissuance token for the asset issued or reissued by the specified input, or `None` if the input has no issuance or reissuance or does not exist."
+    "description": "Return `Some(token_id)` of the reissuance token for the asset issued or reissued by the specified input, or `None` if the input has no issuance or reissuance or does not exist."
   },
   {
     "simplicityhl_name": "get_issuance_entropy",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Option<u256>",
-    "description": "Returns `Some(entropy)` of the issuance at the specified input, or `None` if the input has no issuance or reissuance or does not exist.\nNote: for a new issuance the entropy is derived from the spent outpoint and the contract hash; for a reissuance it is the entropy carried in the input."
+    "description": "Return `Some(entropy)` of the issuance at the specified input, or `None` if the input has no issuance or reissuance or does not exist.\nNote: for a new issuance the entropy is derived from the spent outpoint and the contract hash; for a reissuance it is the entropy carried in the input."
+  },
+  {
+    "simplicityhl_name": "get_issuance_asset_amount",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "Option<Amount1>",
+    "description": "Return the possibly confidential amount of the issuance or reissuance of the input at the given index. Return `None` if the input has no issuance or reissuance or does not exist."
+  },
+  {
+    "simplicityhl_name": "get_issuance_asset_amount_confidential",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "Confidential1",
+    "description": "Return the confidential amount of the issuance of the input at the given index.\n\n## Panics\nThe input does not exist, has no issuance, or its amount is explicit."
+  },
+  {
+    "simplicityhl_name": "get_issuance_asset_amount_explicit",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "u64",
+    "description": "Return the explicit amount of the issuance of the input at the given index.\n\n## Panics\nThe input does not exist, has no issuance, or its amount is confidential."
+  },
+  {
+    "simplicityhl_name": "get_reissuance_token_amount",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "Option<TokenAmount1>",
+    "description": "Return the possibly confidential amount of the reissuance tokens of the input at the given index. Return `Some(Right(0))` if the input is itself a reissuance, and `None` if the input has no issuance or reissuance or does not exist."
+  },
+  {
+    "simplicityhl_name": "get_reissuance_token_amount_confidential",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "Confidential1",
+    "description": "Return the confidential amount of the reissuance tokens of the input at the given index.\n\n## Panics\nThe input does not exist, has no issuance, has a reissuance, or its amount is explicit."
+  },
+  {
+    "simplicityhl_name": "get_reissuance_token_amount_explicit",
+    "section": "Issuance getters",
+    "input_type": "u32",
+    "output_type": "u64",
+    "description": "Return the explicit amount of the reissuance tokens of the input at the given index. Return 0 if the input is itself a reissuance.\n\n## Panics\nThe input does not exist, has no issuance or reissuance, or its amount is confidential."
   },
   {
     "simplicityhl_name": "get_entry_option",
