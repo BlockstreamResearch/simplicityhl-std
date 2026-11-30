@@ -1,113 +1,113 @@
-use std::fmt::Debug;
-
-use simplex::fuzz::proptest::prelude::{Just, any};
+use simplex::fuzz::proptest::prelude::any;
+use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{Expect, Scenario};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
+use simplex::fuzz::{Expect, FuzzCase, Mutations};
 use simplex::{FuzzMode, TestContext};
 
-use crate::common::fuzz::check_scenario;
-use crate::utxo::op_return::case;
-use crate::utxo::op_return::case::Case;
+use simplicityhl_std::artifacts::tests::utxo::op_return::OpReturnProgram as OpReturnTestProgram;
+use simplicityhl_std::artifacts::tests::utxo::op_return::derived_op_return::OpReturnWitness as OpReturnTestWitness;
 
-const DEFAULT_DATA: &[u8] = &[0, 1];
+use crate::common::fuzz::{FuzzConfig, accepts_with, check};
+use crate::utxo::op_return::case::{self, Case, PROGRAM_NAME};
+use crate::utxo::op_return::null_datum_utils::{
+    OpReturnEntry, ReferenceTxOutput, op_return_reference_tx, output_null_datum,
+};
 
-fn scenario(data: Option<&[u8]>) -> Scenario {
-    let mut tx = FinalTransaction::new();
-    tx.add_input(PartialInput::new(UTXO::default()), None);
+/// The most entries an output of the reference transaction has (`OP_1 .. OP_16`).
+const MAX_ENTRIES: u32 = 16;
 
-    match data {
-        Some(data) => tx.add_output(case::op_return_output(data)),
-        None => tx.add_output(PartialOutput::default()),
+fn reference_config() -> FuzzConfig<Case> {
+    FuzzConfig::new(op_return_reference_tx()).mutations(Mutations::none().layout().everywhere())
+}
+
+fn null_datum(witness: &OpReturnTestWitness, case: &FuzzCase<'_>) -> Option<Option<OpReturnEntry>> {
+    output_null_datum(
+        case.transaction(),
+        witness.output_index,
+        witness.entry_index,
+    )
+}
+
+fn witness(case: &FuzzCase<'_>) -> OpReturnTestWitness {
+    case.program::<OpReturnTestProgram>(PROGRAM_NAME)
+        .witness()
+        .clone()
+}
+
+fn accept_if(accept: bool) -> Expect {
+    if accept {
+        Expect::Accept
+    } else {
+        Expect::Reject
     }
-
-    Scenario::new(tx)
 }
 
-fn check<T: Debug + 'static>(
-    context: &TestContext<FuzzMode>,
-    op_return_data: Option<&[u8]>,
-    output_indices: impl Strategy<Value = T> + 'static,
-    build: impl Fn(T) -> Case + 'static,
-    expect: Expect,
-) {
-    check_scenario(
-        context,
-        scenario(op_return_data),
-        output_indices,
-        build,
-        expect,
-    );
+fn arb_output_index() -> impl Strategy<Value = u32> {
+    prop_oneof![0..=ReferenceTxOutput::COUNT, any::<u32>()]
 }
 
-fn arb_non_zero_u32() -> impl Strategy<Value = u32> {
-    any::<u32>().prop_filter("output index should not be zero", |index| *index != 0)
+fn arb_entry_index() -> impl Strategy<Value = u32> {
+    prop_oneof![0..=MAX_ENTRIES, any::<u32>()]
 }
 
-// 8. is_output_op_return
+fn arb_position() -> impl Strategy<Value = (u32, u32)> {
+    (arb_output_index(), arb_entry_index())
+}
+
+// 0. get_entry_option
 #[simplex::fuzz]
-fn is_output_op_return_true(context: TestContext<FuzzMode>) {
-    check(
-        &context,
-        Some(DEFAULT_DATA),
-        Just(0_u32),
-        |output_index| case::is_output_op_return(output_index, true),
-        Expect::Accept,
-    );
+fn get_entry_option_matches_reference(context: TestContext<FuzzMode>) {
+    let config = reference_config().requires_witness(|witness, case| {
+        witness.expected_entry = null_datum(witness, case).flatten();
+    });
+
+    accepts_with(&context, config, arb_position(), |(output, entry)| {
+        case::get_entry_option(output, entry, None)
+    });
 }
 
+// 8. is_output_op_return + assert_output_is_op_return
 #[simplex::fuzz]
-fn is_output_op_return_empty_index_false(context: TestContext<FuzzMode>) {
-    check(
-        &context,
-        Some(DEFAULT_DATA),
-        arb_non_zero_u32(),
-        |output_index| case::is_output_op_return(output_index, false),
-        Expect::Accept,
-    );
+fn is_output_op_return_matches_reference(context: TestContext<FuzzMode>) {
+    let config = reference_config().requires_witness(|witness, case| {
+        witness.expected_bool = null_datum(witness, case).is_some();
+    });
+
+    accepts_with(&context, config, arb_output_index(), |output| {
+        case::is_output_op_return(output, false)
+    });
 }
 
 #[simplex::fuzz]
-fn is_output_op_return_false(context: TestContext<FuzzMode>) {
+fn assert_output_is_op_return_matches_reference(context: TestContext<FuzzMode>) {
     check(
         &context,
-        None,
-        Just(0_u32),
-        |output_index| case::is_output_op_return(output_index, false),
-        Expect::Accept,
-    );
-}
-
-// 10. assert_output_is_op_return
-#[simplex::fuzz]
-fn assert_output_is_op_return_pass(context: TestContext<FuzzMode>) {
-    check(
-        &context,
-        Some(DEFAULT_DATA),
-        Just(0_u32),
+        reference_config(),
+        arb_output_index(),
         case::assert_output_is_op_return,
-        Expect::Accept,
+        |case| accept_if(null_datum(&witness(case), case).is_some()),
     );
 }
 
+// 9. has_entry + assert_has_entry
 #[simplex::fuzz]
-fn assert_output_is_op_return_empty_index_fail(context: TestContext<FuzzMode>) {
-    check(
-        &context,
-        Some(DEFAULT_DATA),
-        arb_non_zero_u32(),
-        case::assert_output_is_op_return,
-        Expect::Reject,
-    );
+fn has_entry_matches_reference(context: TestContext<FuzzMode>) {
+    let config = reference_config().requires_witness(|witness, case| {
+        witness.expected_bool = null_datum(witness, case).flatten().is_some();
+    });
+
+    accepts_with(&context, config, arb_position(), |(output, entry)| {
+        case::has_entry(output, entry, false)
+    });
 }
 
 #[simplex::fuzz]
-fn assert_output_is_op_return_fail(context: TestContext<FuzzMode>) {
+fn assert_has_entry_matches_reference(context: TestContext<FuzzMode>) {
     check(
         &context,
-        None,
-        Just(0_u32),
-        case::assert_output_is_op_return,
-        Expect::Reject,
+        reference_config(),
+        arb_position(),
+        |(output, entry)| case::assert_has_entry(output, entry),
+        |case| accept_if(null_datum(&witness(case), case).flatten().is_some()),
     );
 }

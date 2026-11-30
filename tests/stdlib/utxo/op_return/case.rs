@@ -1,6 +1,4 @@
-use simplex::either::Either;
-use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::PartialOutput;
+use simplex::transaction::{FinalTransaction, PartialOutput};
 
 use simplicityhl_std::artifacts::tests::utxo::op_return::OpReturnProgram as OpReturnTestProgram;
 use simplicityhl_std::artifacts::tests::utxo::op_return::derived_op_return::{
@@ -8,14 +6,14 @@ use simplicityhl_std::artifacts::tests::utxo::op_return::derived_op_return::{
 };
 
 use crate::common::case::DispatchCase;
-use crate::common::core::create_op_return_script;
+use crate::utxo::op_return::null_datum_utils::{
+    OpReturnEntry, PushedData, op_return_output, op_x_minus_1, plain_output, tx_with_outputs,
+};
 
-pub type OpReturnEntry = Either<PushedData, Either<u8, u8>>;
-
-pub type PushedData = (u8, [u8; 32]);
+pub const PROGRAM_NAME: &str = "utxo::op_return";
 
 #[derive(Clone, Copy)]
-enum FunctionToTest {
+pub enum FunctionToTest {
     GetEntryOption = 0,
     PushedDataFromEntry = 1,
     GetPushedData = 2,
@@ -28,26 +26,6 @@ enum FunctionToTest {
     HasEntry = 9,
     AssertOutputIsOpReturn = 10,
     AssertHasEntry = 11,
-}
-
-pub fn pushed_data(indicator: u8, hash: [u8; 32]) -> OpReturnEntry {
-    Either::Left((indicator, hash))
-}
-
-pub fn negate_or_reserved(indicator: u8) -> OpReturnEntry {
-    Either::Right(Either::Left(indicator))
-}
-
-pub fn op_x_minus_1(value: u8) -> OpReturnEntry {
-    Either::Right(Either::Right(value))
-}
-
-pub fn hash_of_pushed_data(data: &[u8]) -> [u8; 32] {
-    Script::from(data.to_vec()).wscript_hash().to_byte_array()
-}
-
-pub fn op_return_output(data: &[u8]) -> PartialOutput {
-    PartialOutput::new(create_op_return_script(data), 0, AssetId::default())
 }
 
 pub fn get_entry_option(
@@ -125,7 +103,7 @@ pub fn assert_has_entry(output_index: u32, entry_index: u32) -> Case {
 #[derive(Clone, Debug)]
 pub struct Case {
     witness: OpReturnTestWitness,
-    data: Option<&'static [u8]>,
+    tx: Option<FinalTransaction>,
 }
 
 impl Case {
@@ -141,12 +119,24 @@ impl Case {
                 expected_bool: false,
                 expected_hash: [0; 32],
             },
-            data: None,
+            tx: None,
         }
     }
 
-    pub fn op_return(mut self, data: &'static [u8]) -> Self {
-        self.data = Some(data);
+    /// Runs the case in a transaction with an `OP_RETURN` output built from `data`,
+    /// followed by a plain output.
+    pub fn op_return(self, data: &[u8]) -> Self {
+        self.outputs([op_return_output(data), plain_output()])
+    }
+
+    /// Runs the case in a transaction with `outputs`.
+    pub fn outputs(self, outputs: impl IntoIterator<Item = PartialOutput>) -> Self {
+        self.in_tx(tx_with_outputs(outputs))
+    }
+
+    /// Runs the case in `tx`.
+    pub fn in_tx(mut self, tx: FinalTransaction) -> Self {
+        self.tx = Some(tx);
         self
     }
 
@@ -188,7 +178,7 @@ impl Case {
 impl DispatchCase for Case {
     type Program = OpReturnTestProgram;
 
-    const PROGRAM_NAME: &'static str = "utxo::op_return";
+    const PROGRAM_NAME: &'static str = PROGRAM_NAME;
 
     fn arguments() -> OpReturnTestArguments {
         OpReturnTestArguments {}
@@ -198,7 +188,7 @@ impl DispatchCase for Case {
         self.witness
     }
 
-    fn leading_outputs(&self) -> Vec<PartialOutput> {
-        self.data.map(op_return_output).into_iter().collect()
+    fn transaction(&self) -> Option<FinalTransaction> {
+        self.tx.clone()
     }
 }

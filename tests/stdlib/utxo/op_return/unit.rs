@@ -1,8 +1,9 @@
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::AssertFailed;
 use crate::utxo::op_return::case;
-use crate::utxo::op_return::case::{
-    hash_of_pushed_data, negate_or_reserved, op_x_minus_1, pushed_data,
+use crate::utxo::op_return::null_datum_utils::{
+    ReferenceTxOutput, empty_op_return_output, hash_of_pushed_data, negate_or_reserved,
+    null_data_entries, op_return_reference_tx, op_x_minus_1, output_null_datum, pushed_data,
 };
 
 const DEFAULT_DATA: &[u8] = &[0, 1];
@@ -71,6 +72,15 @@ fn get_entry_option_rejects_wrong_expectation() {
     case::get_entry_option(0, 0, Some(op_x_minus_1(0)))
         .op_return(DEFAULT_DATA)
         .rejects(AssertFailed);
+}
+
+#[test]
+fn get_entry_option_empty() {
+    let empty = || [empty_op_return_output()];
+
+    case::get_entry_option(0, 0, None)
+        .outputs(empty())
+        .accepts();
 }
 
 // 1. pushed_data_from_entry
@@ -173,6 +183,13 @@ fn get_pushed_data_neg1_returns_none() {
         .accepts();
 }
 
+#[test]
+fn get_pushed_data_empty() {
+    let empty = || [empty_op_return_output()];
+
+    case::get_pushed_data(0, 0, None).outputs(empty()).accepts();
+}
+
 // 3. op_x_minus_1_from_entry
 #[test]
 fn op_x_minus_1_from_entry() {
@@ -230,6 +247,14 @@ fn get_op_x_minus_1_returns_none() {
         .accepts();
     case::get_op_x_minus_1(0, 0, None)
         .op_return(DEFAULT_DATA)
+        .accepts();
+}
+#[test]
+fn get_op_x_minus_1_empty() {
+    let empty = || [empty_op_return_output()];
+
+    case::get_op_x_minus_1(0, 0, None)
+        .outputs(empty())
         .accepts();
 }
 
@@ -297,6 +322,15 @@ fn get_negate_or_reserved_returns_none() {
         .accepts();
 }
 
+#[test]
+fn get_negate_or_reserved_empty() {
+    let empty = || [empty_op_return_output()];
+
+    case::get_negate_or_reserved(0, 0, None)
+        .outputs(empty())
+        .accepts();
+}
+
 // 7. kind_of_entry
 #[test]
 fn kind_of_entry_pushed_data() {
@@ -325,10 +359,14 @@ fn kind_of_entry_rejects_wrong_kind() {
     case::kind_of_entry(negate_or_reserved(0), 0).rejects(AssertFailed);
 }
 
-// 8. is_output_op_return
+// 8. is_output_op_return + assert_output_is_op_return
 #[test]
 fn is_output_op_return_true() {
     case::is_output_op_return(0, true)
+        .op_return(DEFAULT_DATA)
+        .accepts();
+
+    case::assert_output_is_op_return(0)
         .op_return(DEFAULT_DATA)
         .accepts();
 }
@@ -338,14 +376,23 @@ fn is_output_op_return_nonexistent_output_false() {
     case::is_output_op_return(NONEXISTENT_OUTPUT, false)
         .op_return(DEFAULT_DATA)
         .accepts();
+
+    case::assert_output_is_op_return(NONEXISTENT_OUTPUT)
+        .op_return(DEFAULT_DATA)
+        .rejects(AssertFailed);
 }
 
 #[test]
 fn is_output_op_return_false() {
     case::is_output_op_return(0, false).accepts();
+    case::assert_output_is_op_return(0).rejects(AssertFailed);
+
     case::is_output_op_return(1, false)
         .op_return(DEFAULT_DATA)
         .accepts();
+    case::assert_output_is_op_return(1)
+        .op_return(DEFAULT_DATA)
+        .rejects(AssertFailed);
 }
 
 #[test]
@@ -356,10 +403,38 @@ fn is_output_op_return_rejects_wrong_expectation() {
     case::is_output_op_return(0, true).rejects(AssertFailed);
 }
 
-// 9. has_entry
+#[test]
+fn is_output_op_return_empty() {
+    let empty = || [empty_op_return_output()];
+
+    case::is_output_op_return(0, true)
+        .outputs(empty())
+        .accepts();
+
+    case::assert_output_is_op_return(0)
+        .outputs(empty())
+        .accepts();
+}
+
+#[test]
+fn is_output_op_return_malformed_false() {
+    case::is_output_op_return(ReferenceTxOutput::Malformed.get_idx(), false)
+        .in_tx(op_return_reference_tx())
+        .accepts();
+
+    case::assert_output_is_op_return(ReferenceTxOutput::Malformed.get_idx())
+        .in_tx(op_return_reference_tx())
+        .rejects(AssertFailed);
+}
+
+// 9. has_entry + assert_has_entry
 #[test]
 fn has_entry_true() {
     case::has_entry(0, 0, true)
+        .op_return(DEFAULT_DATA)
+        .accepts();
+
+    case::assert_has_entry(0, 0)
         .op_return(DEFAULT_DATA)
         .accepts();
 }
@@ -369,6 +444,10 @@ fn has_entry_nonexistent_output_false() {
     case::has_entry(NONEXISTENT_OUTPUT, 0, false)
         .op_return(DEFAULT_DATA)
         .accepts();
+
+    case::assert_has_entry(NONEXISTENT_OUTPUT, 0)
+        .op_return(DEFAULT_DATA)
+        .rejects(AssertFailed);
 }
 
 #[test]
@@ -376,56 +455,55 @@ fn has_entry_out_of_range_entry_false() {
     case::has_entry(0, OUT_OF_RANGE_ENTRY, false)
         .op_return(DEFAULT_DATA)
         .accepts();
+
+    case::assert_has_entry(0, 0).rejects(AssertFailed);
 }
 
 #[test]
 fn has_entry_output_not_op_return_false() {
     case::has_entry(0, 0, false).accepts();
-}
 
-// 10. assert_output_is_op_return
-#[test]
-fn assert_output_is_op_return_pass() {
-    case::assert_output_is_op_return(0)
-        .op_return(DEFAULT_DATA)
-        .accepts();
-}
-
-#[test]
-fn assert_output_is_op_return_nonexistent_output_fails() {
-    case::assert_output_is_op_return(NONEXISTENT_OUTPUT)
-        .op_return(DEFAULT_DATA)
-        .rejects(AssertFailed);
-}
-
-#[test]
-fn assert_output_is_op_return_fail() {
-    case::assert_output_is_op_return(0).rejects(AssertFailed);
-}
-
-// 11. assert_has_entry
-#[test]
-fn assert_has_entry_pass() {
-    case::assert_has_entry(0, 0)
-        .op_return(DEFAULT_DATA)
-        .accepts();
-}
-
-#[test]
-fn assert_has_entry_nonexistent_output_fails() {
-    case::assert_has_entry(NONEXISTENT_OUTPUT, 0)
-        .op_return(DEFAULT_DATA)
-        .rejects(AssertFailed);
-}
-
-#[test]
-fn assert_has_entry_output_not_op_return_fails() {
-    case::assert_has_entry(0, 0).rejects(AssertFailed);
-}
-
-#[test]
-fn assert_has_entry_out_of_range_entry_fails() {
     case::assert_has_entry(0, OUT_OF_RANGE_ENTRY)
         .op_return(DEFAULT_DATA)
         .rejects(AssertFailed);
+}
+
+#[test]
+fn has_entry_empty_op_return_fails() {
+    let empty = || [empty_op_return_output()];
+
+    case::has_entry(0, 0, false).outputs(empty()).accepts();
+
+    case::assert_has_entry(0, 0)
+        .outputs(empty())
+        .rejects(AssertFailed);
+}
+
+// 11. output_null_datum
+
+#[test]
+fn reference_tx_matches_model() {
+    let tx = op_return_reference_tx();
+
+    for output_index in 0..=ReferenceTxOutput::COUNT {
+        let datum = output_null_datum(&tx, output_index, 0);
+
+        case::is_output_op_return(output_index, datum.is_some())
+            .in_tx(tx.clone())
+            .accepts();
+
+        let entries = tx
+            .outputs()
+            .get(output_index as usize)
+            .and_then(|output| null_data_entries(output.script_pubkey.as_bytes()))
+            .map_or(0, |entries| entries.len() as u32);
+
+        for entry_index in 0..=entries {
+            let expected = output_null_datum(&tx, output_index, entry_index).flatten();
+
+            case::get_entry_option(output_index, entry_index, expected)
+                .in_tx(tx.clone())
+                .accepts();
+        }
+    }
 }
