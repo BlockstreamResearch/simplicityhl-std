@@ -217,6 +217,13 @@
     "description": "Assert that two `bool` values are equal.\n\n## Panics\nThe assertion fails."
   },
   {
+    "simplicityhl_name": "assert_none_bool",
+    "section": "Asserts",
+    "input_type": "Option<bool>",
+    "output_type": "()",
+    "description": "Assert that the given `Option<bool>` is `None`.\n\n## Panics\nThe assertion fails."
+  },
+  {
     "simplicityhl_name": "assert_explicit_asset_id_with_amount",
     "section": "AssetId and Amount asserts",
     "input_type": "u32, bool, u256, u64",

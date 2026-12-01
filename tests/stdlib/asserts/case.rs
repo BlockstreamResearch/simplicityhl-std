@@ -23,6 +23,7 @@ enum FunctionToTest {
     AssertNone64 = 12,
     AssertNone128 = 13,
     AssertNone256 = 14,
+    AssertNoneBool = 15,
 }
 
 pub fn assert_eq_1(a: u8, b: u8) -> Case {
@@ -83,6 +84,10 @@ pub fn assert_none_128(value: Option<u128>) -> Case {
 
 pub fn assert_none_256(value: Option<U256>) -> Case {
     Case::new(FunctionToTest::AssertNone256).u256(value, Some([0; 32]))
+}
+
+pub fn assert_none_bool(value: Option<u8>) -> Case {
+    Case::new(FunctionToTest::AssertNoneBool).u1(value, Some(0))
 }
 
 #[derive(Clone, Debug)]

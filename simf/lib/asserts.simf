@@ -74,3 +74,8 @@ pub fn assert_none_128(val: Option<u128>) {
 pub fn assert_none_256(val: Option<u256>) {
     assert!(is_none::<u256>(val));
 }
+
+/// Asserts that provided bool Option value is a None
+pub fn assert_none_bool(val: Option<bool>) {
+    assert!(is_none::<bool>(val));
+}

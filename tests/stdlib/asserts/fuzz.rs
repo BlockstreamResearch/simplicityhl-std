@@ -213,3 +213,9 @@ fn assert_none_128_rejects_some(context: TestContext<FuzzMode>) {
 fn assert_none_256_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u256(), |a| case::assert_none_256(Some(a)));
 }
+
+// 15. assert_none_bool
+#[simplex::fuzz]
+fn assert_none_bool_rejects_some(context: TestContext<FuzzMode>) {
+    rejects(&context, arb_u1(), |a| case::assert_none_bool(Some(a)));
+}
