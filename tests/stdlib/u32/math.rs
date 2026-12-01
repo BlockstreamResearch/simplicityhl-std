@@ -1,11 +1,34 @@
-use crate::common::uint::TestUint;
+use simplex::fuzz::proptest::prelude::any;
+use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
 use simplicityhl_std::artifacts::tests::u32::math::MathProgram as U32MathTestProgram;
 use simplicityhl_std::artifacts::tests::u32::math::derived_math::{
     MathArguments as U32MathTestArguments, MathWitness as U32MathTestWitness,
 };
 
-// The only per-width code for the common operations.
+use crate::common::case::DispatchCase;
+use crate::common::uint::TestUint;
+use crate::common::uint_fuzz::TestUintFuzz;
+
+#[derive(Clone, Debug)]
+pub struct Case {
+    witness: U32MathTestWitness,
+}
+
+impl DispatchCase for Case {
+    type Program = U32MathTestProgram;
+
+    const PROGRAM_NAME: &'static str = "u32::math";
+
+    fn arguments() -> U32MathTestArguments {
+        U32MathTestArguments {}
+    }
+
+    fn into_witness(self) -> U32MathTestWitness {
+        self.witness
+    }
+}
+
 impl TestUint for u32 {
     type Program = U32MathTestProgram;
     type Witness = U32MathTestWitness;
@@ -31,5 +54,33 @@ impl TestUint for u32 {
     }
 }
 
-// Stamps the 22 `#[simplex::test]` entry points for u32. Logic lives in common::uint.
-crate::uint_tests!(u32);
+impl TestUintFuzz for u32 {
+    type Case = Case;
+
+    fn case(op: u8, a: u32, b: u32, expected: Option<u32>) -> Case {
+        Case {
+            witness: Self::witness(op, a, b, expected),
+        }
+    }
+
+    fn arb_any() -> BoxedStrategy<Self> {
+        any::<u32>().boxed()
+    }
+
+    fn arb_non_zero() -> BoxedStrategy<Self> {
+        any::<u32>().prop_map(|value| value.max(1)).boxed()
+    }
+
+    fn arb_fitting(low: Self, high: Self) -> BoxedStrategy<Self> {
+        assert!(low <= high);
+        (low..=high).boxed()
+    }
+}
+
+mod fuzz {
+    crate::uint_fuzz_tests!(u32);
+}
+
+mod unit {
+    crate::uint_unit_tests!(u32);
+}
