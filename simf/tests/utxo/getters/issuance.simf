@@ -6,11 +6,11 @@ use crate::lib::utxo::getters::issuance::{
     get_reissuance_token,
     get_issuance_entropy,
     get_issuance_asset_amount,
-    get_issuance_asset_amount_confidential,
-    get_issuance_asset_amount_explicit,
+    get_confidential_issuance_asset_amount,
+    get_explicit_issuance_asset_amount,
     get_reissuance_token_amount,
-    get_reissuance_token_amount_confidential,
-    get_reissuance_token_amount_explicit
+    get_confidential_reissuance_token_amount,
+    get_explicit_reissuance_token_amount
 };
 use crate::lib::binary::and;
 use crate::lib::asserts::assert_eq_64;
@@ -168,7 +168,7 @@ fn main() {
     match is_selected(7, fn_idx) {
         true => {
             assert_eq_confidential(
-                get_issuance_asset_amount_confidential(input_index),
+                get_confidential_issuance_asset_amount(input_index),
                 expected_confidential_amount
             );
         },
@@ -177,7 +177,7 @@ fn main() {
 
     match is_selected(8, fn_idx) {
         true => {
-            assert_eq_64(get_issuance_asset_amount_explicit(input_index), expected_explicit_amount);
+            assert_eq_64(get_explicit_issuance_asset_amount(input_index), expected_explicit_amount);
         },
         false => (),
     };
@@ -192,7 +192,7 @@ fn main() {
     match is_selected(10, fn_idx) {
         true => {
             assert_eq_confidential(
-                get_reissuance_token_amount_confidential(input_index),
+                get_confidential_reissuance_token_amount(input_index),
                 expected_confidential_amount
             );
         },
@@ -202,7 +202,7 @@ fn main() {
     match is_selected(11, fn_idx) {
         true => {
             assert_eq_64(
-                get_reissuance_token_amount_explicit(input_index),
+                get_explicit_reissuance_token_amount(input_index),
                 expected_explicit_amount
             );
         },

@@ -518,14 +518,14 @@
     "description": "Return the possibly confidential amount of the issuance or reissuance of the input at the given index. Return `None` if the input has no issuance or reissuance or does not exist."
   },
   {
-    "simplicityhl_name": "get_issuance_asset_amount_confidential",
+    "simplicityhl_name": "get_confidential_issuance_asset_amount",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Confidential1",
     "description": "Return the confidential amount of the issuance of the input at the given index.\n\n## Panics\nThe input does not exist, has no issuance, or its amount is explicit."
   },
   {
-    "simplicityhl_name": "get_issuance_asset_amount_explicit",
+    "simplicityhl_name": "get_explicit_issuance_asset_amount",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "u64",
@@ -539,14 +539,14 @@
     "description": "Return the possibly confidential amount of the reissuance tokens of the input at the given index. Return `Some(Right(0))` if the input is itself a reissuance, and `None` if the input has no issuance or reissuance or does not exist."
   },
   {
-    "simplicityhl_name": "get_reissuance_token_amount_confidential",
+    "simplicityhl_name": "get_confidential_reissuance_token_amount",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "Confidential1",
     "description": "Return the confidential amount of the reissuance tokens of the input at the given index.\n\n## Panics\nThe input does not exist, has no issuance, has a reissuance, or its amount is explicit."
   },
   {
-    "simplicityhl_name": "get_reissuance_token_amount_explicit",
+    "simplicityhl_name": "get_explicit_reissuance_token_amount",
     "section": "Issuance getters",
     "input_type": "u32",
     "output_type": "u64",

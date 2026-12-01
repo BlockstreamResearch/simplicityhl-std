@@ -63,7 +63,7 @@ pub fn get_issuance_asset_amount(input_index: u32) -> Option<Amount1> {
 
 /// Returns the confidential amount of the issuance or reissuance at the specified input.
 /// Panics if the specified input does not exist, does not have an issuance or reissuance or if its amount is explicit
-pub fn get_issuance_asset_amount_confidential(input_index: u32) -> Confidential1 {
+pub fn get_confidential_issuance_asset_amount(input_index: u32) -> Confidential1 {
     let amount: Amount1 = unwrap(get_issuance_asset_amount(input_index));
 
     unwrap_left::<u64>(amount)
@@ -71,7 +71,7 @@ pub fn get_issuance_asset_amount_confidential(input_index: u32) -> Confidential1
 
 /// Returns the explicit amount of the issuance or reissuance at the specified input.
 /// Panics if the specified input does not exist, does not have an issuance or reissuance or if its amount is confidential
-pub fn get_issuance_asset_amount_explicit(input_index: u32) -> u64 {
+pub fn get_explicit_issuance_asset_amount(input_index: u32) -> u64 {
     let amount: Amount1 = unwrap(get_issuance_asset_amount(input_index));
 
     unwrap_right::<(u1, u256)>(amount)
@@ -89,7 +89,7 @@ pub fn get_reissuance_token_amount(input_index: u32) -> Option<TokenAmount1> {
 
 /// Returns the confidential amount of the reissuance tokens at the specified input.
 /// Panics if the specified input does not exist, does not have an issuance, is a reissuance or if its amount is explicit
-pub fn get_reissuance_token_amount_confidential(input_index: u32) -> Confidential1 {
+pub fn get_confidential_reissuance_token_amount(input_index: u32) -> Confidential1 {
     let amount: TokenAmount1 = unwrap(get_reissuance_token_amount(input_index));
 
     unwrap_left::<u64>(amount)
@@ -98,7 +98,7 @@ pub fn get_reissuance_token_amount_confidential(input_index: u32) -> Confidentia
 /// Returns the explicit amount of the reissuance tokens at the specified input.
 /// Returns 0 if the input is itself a reissuance.
 /// Panics if the specified input does not exist, does not have an issuance or reissuance or if its amount is confidential
-pub fn get_reissuance_token_amount_explicit(input_index: u32) -> u64 {
+pub fn get_explicit_reissuance_token_amount(input_index: u32) -> u64 {
     let amount: TokenAmount1 = unwrap(get_reissuance_token_amount(input_index));
 
     unwrap_right::<(u1, u256)>(amount)
