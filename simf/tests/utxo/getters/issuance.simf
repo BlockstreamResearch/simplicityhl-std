@@ -16,41 +16,7 @@ use crate::lib::binary::and;
 use crate::lib::asserts::assert_eq_64;
 
 use crate::tests::support::dispatch::is_selected;
-use crate::tests::support::expect::assert_bool;
-
-fn assert_eq_option_u256(a: Option<u256>, b: Option<u256>) {
-    let is_eq: bool = match a {
-        Some(asset_a: u256) => match b {
-            Some(asset_b: u256) => jet::eq_256(asset_a, asset_b),
-            None => false,
-        },
-        None => match b {
-            Some(_b: u256) => false,
-            None => true,
-        },
-    };
-
-    assert!(is_eq);
-}
-
-fn eq_bool(a: bool, b: bool) -> bool {
-    jet::eq_1(<bool>::into(a), <bool>::into(b))
-}
-
-fn assert_eq_option_bool(a: Option<bool>, b: Option<bool>) {
-    let is_eq: bool = match a {
-        Some(bool_a: bool) => match b {
-            Some(bool_b: bool) => eq_bool(bool_a, bool_b),
-            None => false,
-        },
-        None => match b {
-            Some(_b: bool) => false,
-            None => true,
-        },
-    };
-
-    assert!(is_eq);
-}
+use crate::tests::support::expect::{assert_bool, assert_eq_opt_256, assert_eq_opt_bool};
 
 fn eq_confidential(a: Confidential1, b: Confidential1) -> bool {
     let (a_parity_bit, a_confidential_amount): Confidential1 = a;
@@ -112,7 +78,7 @@ fn main() {
 
     match is_selected(0, fn_idx) {
         true => {
-            assert_eq_option_bool(kind_of_issuance(input_index), expected_kind);
+            assert_eq_opt_bool(kind_of_issuance(input_index), expected_kind);
         },
         false => (),
     };
@@ -135,7 +101,7 @@ fn main() {
         true => {
             let result_asset: Option<u256> = get_issuance_asset_id(input_index);
 
-            assert_eq_option_u256(result_asset, expected_asset_or_entropy);
+            assert_eq_opt_256(result_asset, expected_asset_or_entropy);
         },
         false => (),
     };
@@ -144,7 +110,7 @@ fn main() {
         true => {
             let result_asset: Option<u256> = get_reissuance_token(input_index);
 
-            assert_eq_option_u256(result_asset, expected_asset_or_entropy);
+            assert_eq_opt_256(result_asset, expected_asset_or_entropy);
         },
         false => (),
     };
@@ -153,7 +119,7 @@ fn main() {
         true => {
             let result_entropy: Option<u256> = get_issuance_entropy(input_index);
 
-            assert_eq_option_u256(result_entropy, expected_asset_or_entropy);
+            assert_eq_opt_256(result_entropy, expected_asset_or_entropy);
         },
         false => (),
     };
