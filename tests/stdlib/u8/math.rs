@@ -8,7 +8,7 @@ use simplicityhl_std::artifacts::tests::u8::math::derived_math::{
 
 use crate::common::case::{DispatchCase, MathCase};
 use crate::common::uint::TestUint;
-use crate::common::uint_fuzz::TestUintFuzz;
+use crate::uint::math::TestUintFuzz;
 
 #[derive(Clone, Debug)]
 pub struct Case {

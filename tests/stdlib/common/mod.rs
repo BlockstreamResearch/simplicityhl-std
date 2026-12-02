@@ -5,6 +5,5 @@ pub mod helper;
 pub mod numerics;
 pub mod u256_wrapper;
 pub mod uint;
-pub mod uint_fuzz;
 pub mod unit;
 pub mod utxo_helper;
