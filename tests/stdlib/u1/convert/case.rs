@@ -17,6 +17,47 @@ enum FunctionToTest {
     U1ToBool = 6,
 }
 
+#[derive(Clone, Debug)]
+pub struct Case {
+    witness: U1ConvertTestWitness,
+}
+
+impl Case {
+    fn new(function: FunctionToTest) -> Self {
+        Self {
+            witness: U1ConvertTestWitness {
+                function_index: function as u8,
+                first_arg: 0,
+                expected: u256(0),
+            },
+        }
+    }
+
+    fn arg(mut self, a: u8) -> Self {
+        self.witness.first_arg = a;
+        self
+    }
+
+    fn expect(mut self, expected: u8) -> Self {
+        self.witness.expected = u256(u128::from(expected));
+        self
+    }
+}
+
+impl DispatchCase for Case {
+    type Program = U1ConvertTestProgram;
+
+    const PROGRAM_NAME: &'static str = "u1::convert";
+
+    fn arguments() -> U1ConvertTestArguments {
+        U1ConvertTestArguments {}
+    }
+
+    fn into_witness(self) -> U1ConvertTestWitness {
+        self.witness
+    }
+}
+
 pub fn u1_to_u8(a: u8, expected: u8) -> Case {
     Case::new(FunctionToTest::U1ToU8).arg(a).expect(expected)
 }
@@ -71,45 +112,4 @@ pub fn u1_to_bool(a: u8, expected: u8) -> Case {
 
 pub fn u1_to_bool_preserves(a: u8) -> Case {
     u1_to_bool(a, a)
-}
-
-#[derive(Clone, Debug)]
-pub struct Case {
-    witness: U1ConvertTestWitness,
-}
-
-impl Case {
-    fn new(function: FunctionToTest) -> Self {
-        Self {
-            witness: U1ConvertTestWitness {
-                function_index: function as u8,
-                first_arg: 0,
-                expected: u256(0),
-            },
-        }
-    }
-
-    fn arg(mut self, a: u8) -> Self {
-        self.witness.first_arg = a;
-        self
-    }
-
-    fn expect(mut self, expected: u8) -> Self {
-        self.witness.expected = u256(u128::from(expected));
-        self
-    }
-}
-
-impl DispatchCase for Case {
-    type Program = U1ConvertTestProgram;
-
-    const PROGRAM_NAME: &'static str = "u1::convert";
-
-    fn arguments() -> U1ConvertTestArguments {
-        U1ConvertTestArguments {}
-    }
-
-    fn into_witness(self) -> U1ConvertTestWitness {
-        self.witness
-    }
 }
