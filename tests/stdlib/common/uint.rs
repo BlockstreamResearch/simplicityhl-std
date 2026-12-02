@@ -18,17 +18,18 @@ use super::core::{Expect, run};
 /// Dispatch indices for the operations that exist for every unsigned width.
 /// These map 1:1 onto the `is_selected(N, ..)` arms in each width's math test
 /// program under `simf/tests`.
+#[derive(Clone, Copy, Debug)]
 pub enum CommonOp {
-    CheckedAdd,
-    Add,
-    CheckedSub,
-    Sub,
-    CheckedMul,
-    Mul,
-    CheckedDiv,
-    Div,
-    Gt,
-    Ge,
+    CheckedAdd = 0,
+    Add = 1,
+    CheckedSub = 2,
+    Sub = 3,
+    CheckedMul = 4,
+    Mul = 5,
+    CheckedDiv = 6,
+    Div = 7,
+    Gt = 8,
+    Ge = 9,
 }
 
 /// Width-specific operations number their dispatch indices from here.

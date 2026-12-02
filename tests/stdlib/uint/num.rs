@@ -1,0 +1,129 @@
+use std::fmt::Debug;
+
+use simplex::fuzz::proptest::prelude::Just;
+use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
+
+use crate::common::uint::TestUint;
+
+/// An arithmetic operation with a checked (`Option`) and a safe (`unwrap`ping) variant.
+#[derive(Clone, Copy, Debug)]
+pub enum Arith {
+    Add,
+    Sub,
+    Mul,
+    Div,
+}
+
+/// A width that the `uint` tests run for: value generators plus the reference arithmetic
+/// the expectations are computed from.
+pub trait UintFuzz: TestUint + From<u8> + Debug + 'static {
+    fn arb_any() -> BoxedStrategy<Self>;
+
+    /// Generates a value in `low..=high`.
+    fn arb_range(low: Self, high: Self) -> BoxedStrategy<Self>;
+
+    /// `op(a, b)`, or `None` if it overflows or divides by zero.
+    fn checked(op: Arith, a: Self, b: Self) -> Option<Self>;
+
+    /// What the safe variant of `op` returns without its guard: the wrapped result, or `0`
+    /// for a zero divisor, which is what `jet::divide_N` returns.
+    fn unguarded(op: Arith, a: Self, b: Self) -> Self;
+
+    /// `self * rhs` as `(high, low)` halves.
+    fn mul_wide(self, rhs: Self) -> (Self, Self);
+
+    /// `self * rhs / divisor` as `(high, low)` halves.
+    fn mul_div_wide(self, rhs: Self, divisor: Self) -> (Self, Self);
+
+    fn arb_non_zero() -> BoxedStrategy<Self> {
+        Self::arb_range(Self::ONE, Self::MAX)
+    }
+
+    /// Generates a value in `low..=MAX`, half of the time exactly `low`, so the
+    /// boundary that a uniform draw almost never hits on wide types gets exercised.
+    fn arb_from(low: Self) -> BoxedStrategy<Self> {
+        Just(low)
+            .boxed()
+            .prop_union(Self::arb_range(low, Self::MAX))
+            .boxed()
+    }
+}
+
+/// Also implements `common::uint::TestUint`, which `asserts` and the u128/u256 scenarios
+/// still use, with the width's `math` test program.
+macro_rules! impl_uint {
+    ($($t:ident => $wide:ty),+ $(,)?) => {
+        $(
+            impl TestUint for $t {
+                type Program = simplicityhl_std::artifacts::tests::$t::math::MathProgram;
+                type Witness = simplicityhl_std::artifacts::tests::$t::math::derived_math::MathWitness;
+
+                const ZERO: $t = 0;
+                const ONE: $t = 1;
+                const MAX: $t = $t::MAX;
+                const HALF_MAX: $t = $t::MAX / 2;
+                const MUL_BOUND: $t = 1 << ($t::BITS / 2);
+                const BITS: u32 = $t::BITS;
+
+                fn program() -> Self::Program {
+                    Self::Program::new(
+                        &simplicityhl_std::artifacts::tests::$t::math::derived_math::MathArguments {},
+                    )
+                }
+
+                fn witness(op: u8, a: $t, b: $t, expected: Option<$t>) -> Self::Witness {
+                    Self::Witness {
+                        function_index: op,
+                        first_arg: a,
+                        second_arg: b,
+                        expected,
+                    }
+                }
+            }
+
+            impl UintFuzz for $t {
+                fn arb_any() -> BoxedStrategy<Self> {
+                    simplex::fuzz::proptest::prelude::any::<$t>().boxed()
+                }
+
+                fn arb_range(low: Self, high: Self) -> BoxedStrategy<Self> {
+                    assert!(low <= high, "empty range {low}..={high}");
+
+                    (low..=high).boxed()
+                }
+
+                fn checked(op: Arith, a: Self, b: Self) -> Option<Self> {
+                    match op {
+                        Arith::Add => a.checked_add(b),
+                        Arith::Sub => a.checked_sub(b),
+                        Arith::Mul => a.checked_mul(b),
+                        Arith::Div => a.checked_div(b),
+                    }
+                }
+
+                fn unguarded(op: Arith, a: Self, b: Self) -> Self {
+                    match op {
+                        Arith::Add => a.wrapping_add(b),
+                        Arith::Sub => a.wrapping_sub(b),
+                        Arith::Mul => a.wrapping_mul(b),
+                        Arith::Div => a.checked_div(b).unwrap_or(0),
+                    }
+                }
+
+                fn mul_wide(self, rhs: Self) -> (Self, Self) {
+                    let product = <$wide>::from(self) * <$wide>::from(rhs);
+
+                    ((product >> $t::BITS) as $t, product as $t)
+                }
+
+                fn mul_div_wide(self, rhs: Self, divisor: Self) -> (Self, Self) {
+                    let quotient = <$wide>::from(self) * <$wide>::from(rhs) / <$wide>::from(divisor);
+
+                    ((quotient >> $t::BITS) as $t, quotient as $t)
+                }
+            }
+        )+
+    };
+}
+
+impl_uint!(u8 => u16, u16 => u32, u32 => u64, u64 => u128);
