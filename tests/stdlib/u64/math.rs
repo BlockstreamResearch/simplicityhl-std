@@ -6,7 +6,7 @@ use simplicityhl_std::artifacts::tests::u64::math::derived_math::{
     MathArguments as U64MathTestArguments, MathWitness as U64MathTestWitness,
 };
 
-use crate::common::case::DispatchCase;
+use crate::common::case::{DispatchCase, MathCase};
 use crate::common::uint::TestUint;
 use crate::common::uint_fuzz::TestUintFuzz;
 
@@ -54,15 +54,17 @@ impl TestUint for u64 {
     }
 }
 
-impl TestUintFuzz for u64 {
-    type Case = Case;
+impl MathCase for Case {
+    type Uint = u64;
 
-    fn case(op: u8, a: u64, b: u64, expected: Option<u64>) -> Case {
+    fn new(op: u8, a: u64, b: u64, expected: Option<u64>) -> Self {
         Case {
-            witness: Self::witness(op, a, b, expected),
+            witness: u64::witness(op, a, b, expected),
         }
     }
+}
 
+impl TestUintFuzz for u64 {
     fn arb_any() -> BoxedStrategy<Self> {
         any::<u64>().boxed()
     }
@@ -78,9 +80,9 @@ impl TestUintFuzz for u64 {
 }
 
 mod fuzz {
-    crate::uint_fuzz_tests!(u64);
+    crate::uint_fuzz_tests!(super::Case);
 }
 
 mod unit {
-    crate::uint_unit_tests!(u64);
+    crate::uint_unit_tests!(super::Case);
 }

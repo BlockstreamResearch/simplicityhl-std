@@ -1,9 +1,12 @@
+use std::fmt::Debug;
+
 use simplex::fuzz::FuzzProgramTrait;
 use simplex::program::{Program, ProgramSchema};
 use simplex::simplicityhl::Arguments;
 use simplex::transaction::FinalTransaction;
 
 use crate::common::core::Expect;
+use crate::common::uint::TestUint;
 use crate::common::unit::{self, UnitTx};
 
 pub trait DispatchCase: Sized + 'static {
@@ -48,4 +51,12 @@ pub trait DispatchCase: Sized + 'static {
 
         unit::check_in(&Self::program(), self.into_witness(), tx, expect);
     }
+}
+
+/// Dispatches correct creation of a `Case` with input params.
+pub trait MathCase: DispatchCase + Debug {
+    type Uint: TestUint;
+
+    /// Builds the case for `op(a, b)` checked against `expected`.
+    fn new(op: u8, a: Self::Uint, b: Self::Uint, expected: Option<Self::Uint>) -> Self;
 }

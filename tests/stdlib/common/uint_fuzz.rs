@@ -7,19 +7,13 @@ use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 use simplex::{FuzzMode, TestContext};
 
-use crate::common::case::DispatchCase;
+use crate::common::case::MathCase;
 use crate::common::fuzz::{FuzzConfig, check, rejects};
 
 use super::uint::{CommonOp, TestUint};
 
-/// Fuzz-specific program data and number generators for a common unsigned integer width.
+/// Fuzz-specific number generators for a common unsigned integer width.
 pub trait TestUintFuzz: TestUint + Debug + 'static {
-    /// The math test case of this width.
-    type Case: DispatchCase + Debug;
-
-    /// Builds the case for `op(a, b)` checked against `expected`.
-    fn case(op: u8, a: Self, b: Self, expected: Option<Self>) -> Self::Case;
-
     /// Generates any representable value of this uint type.
     fn arb_any() -> BoxedStrategy<Self>;
 
@@ -40,18 +34,18 @@ pub trait TestUintFuzz: TestUint + Debug + 'static {
     }
 }
 
-fn uint_strategy<T: TestUintFuzz>(
+fn uint_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>(
     operation: CommonOp,
     inputs: BoxedStrategy<(T, T, Option<T>)>,
-) -> BoxedStrategy<T::Case> {
+) -> BoxedStrategy<C> {
     let function_index = operation as u8;
 
     inputs
-        .prop_map(move |(a, b, expected)| T::case(function_index, a, b, expected))
+        .prop_map(move |(a, b, expected)| C::new(function_index, a, b, expected))
         .boxed()
 }
 
-pub fn checked_add_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_add_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedAdd,
         (T::arb_fitting_addend(), T::arb_fitting_addend())
@@ -60,7 +54,7 @@ pub fn checked_add_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case>
     )
 }
 
-pub fn checked_add_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_add_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedAdd,
         (Just(T::MAX), T::arb_non_zero())
@@ -69,7 +63,7 @@ pub fn checked_add_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case
     )
 }
 
-pub fn safe_add_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_add_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Add,
         (T::arb_fitting_addend(), T::arb_fitting_addend())
@@ -78,7 +72,7 @@ pub fn safe_add_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn safe_add_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_add_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Add,
         (Just(T::MAX), T::arb_non_zero())
@@ -87,7 +81,7 @@ pub fn safe_add_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn checked_sub_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_sub_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedSub,
         T::arb_fitting(T::ZERO, T::MAX)
@@ -96,7 +90,7 @@ pub fn checked_sub_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case>
     )
 }
 
-pub fn checked_sub_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_sub_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedSub,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -105,7 +99,7 @@ pub fn checked_sub_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case
     )
 }
 
-pub fn safe_sub_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_sub_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Sub,
         T::arb_fitting(T::ZERO, T::MAX)
@@ -114,7 +108,7 @@ pub fn safe_sub_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn safe_sub_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_sub_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Sub,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -125,7 +119,7 @@ pub fn safe_sub_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn checked_mul_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedMul,
         (T::arb_fitting_multiplier(), T::arb_fitting_multiplier())
@@ -134,7 +128,7 @@ pub fn checked_mul_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case>
     )
 }
 
-pub fn checked_mul_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_mul_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedMul,
         (Just(T::MAX), T::arb_fitting(T::ONE + T::ONE, T::MAX))
@@ -143,7 +137,7 @@ pub fn checked_mul_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case
     )
 }
 
-pub fn safe_mul_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Mul,
         (T::arb_fitting_multiplier(), T::arb_fitting_multiplier())
@@ -152,7 +146,7 @@ pub fn safe_mul_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn safe_mul_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_mul_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Mul,
         (Just(T::MAX), T::arb_fitting(T::ONE + T::ONE, T::MAX))
@@ -161,7 +155,7 @@ pub fn safe_mul_overflow_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn checked_div_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_div_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedDiv,
         (T::arb_any(), T::arb_non_zero())
@@ -170,14 +164,14 @@ pub fn checked_div_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case>
     )
 }
 
-pub fn checked_div_by_zero_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn checked_div_by_zero_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedDiv,
         T::arb_any().prop_map(|a| (a, T::ZERO, None)).boxed(),
     )
 }
 
-pub fn safe_div_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_div_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Div,
         (T::arb_any(), T::arb_non_zero())
@@ -186,7 +180,7 @@ pub fn safe_div_fitting_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn safe_div_by_zero_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn safe_div_by_zero_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Div,
         T::arb_any()
@@ -195,7 +189,7 @@ pub fn safe_div_by_zero_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn gt_greater_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn gt_greater_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Gt,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -206,7 +200,7 @@ pub fn gt_greater_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn gt_equal_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn gt_equal_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Gt,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -215,7 +209,7 @@ pub fn gt_equal_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn gt_less_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn gt_less_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Gt,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -224,7 +218,7 @@ pub fn gt_less_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn ge_greater_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn ge_greater_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Ge,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -235,7 +229,7 @@ pub fn ge_greater_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn ge_equal_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn ge_equal_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Ge,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -244,7 +238,7 @@ pub fn ge_equal_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn ge_less_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
+pub fn ge_less_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Ge,
         T::arb_fitting(T::ZERO, T::MAX - T::ONE)
@@ -253,9 +247,9 @@ pub fn ge_less_strategy<T: TestUintFuzz>() -> BoxedStrategy<T::Case> {
     )
 }
 
-pub fn run_uint_fuzz<T: TestUintFuzz>(
+pub fn run_uint_fuzz<C: MathCase>(
     context: TestContext<FuzzMode>,
-    strategy: BoxedStrategy<T::Case>,
+    strategy: BoxedStrategy<C>,
     expect: Expect,
 ) -> anyhow::Result<()> {
     match expect {
@@ -283,19 +277,19 @@ pub fn run_uint_fuzz<T: TestUintFuzz>(
 /// # Usage
 ///
 /// ```ignore
-/// uint_fuzz_tests!(u8);
+/// uint_fuzz_tests!(Case);
 /// ```
 ///
-/// The unsigned type must implement [`TestUintFuzz`], including its bounded
-/// number-generation strategy.
+/// The argument is the width's [`MathCase`]; its `Uint` must implement
+/// [`TestUintFuzz`], including its bounded number-generation strategy.
 ///
 /// # How to expand it
 ///
 /// **Add a new scenario** (e.g. `checked_add_max_plus_one`):
 /// 1. Choose a descriptive, unique test name.
 /// 2. Add a generic strategy function to this module with the signature
-///    `pub fn checked_add_max_plus_one_strategy<T: TestUintFuzz>()
-///    -> BoxedStrategy<T::Case>`.
+///    `pub fn checked_add_max_plus_one_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>()
+///    -> BoxedStrategy<C>`.
 /// 3. Choose the expected execution outcome from `simplex::fuzz::Expect`.
 /// 4. Add an entry to the `@stub` invocation below in the form
 ///    `<test_name> <strategy_name> <expected_outcome>;`.
@@ -304,7 +298,7 @@ pub fn run_uint_fuzz<T: TestUintFuzz>(
 /// **Remove a scenario:** delete its generic function and its name from the list.
 ///
 /// The name in the `@stub` list must match the generic function name exactly;
-/// the stub calls `crate::common::uint_fuzz::<name>::<$t>`.
+/// the stub calls `crate::common::uint_fuzz::<name>::<$c, <$c as MathCase>::Uint>`.
 ///
 /// Each strategy name must match a generic function in `common::uint_fuzz`.
 /// The public rule delegates to the internal `@stub` rule, which generates one
@@ -312,9 +306,8 @@ pub fn run_uint_fuzz<T: TestUintFuzz>(
 /// to `run_uint_fuzz`.
 #[macro_export]
 macro_rules! uint_fuzz_tests {
-    ($t:ty) => {
-
-        $crate::uint_fuzz_tests!(@stub $t;
+    ($c:ty) => {
+        $crate::uint_fuzz_tests!(@stub $c;
             checked_add_fitting checked_add_fitting_strategy simplex::fuzz::Expect::Accept;
             checked_add_overflow checked_add_overflow_strategy simplex::fuzz::Expect::Accept;
             safe_add_fitting safe_add_fitting_strategy simplex::fuzz::Expect::Accept;
@@ -339,171 +332,21 @@ macro_rules! uint_fuzz_tests {
             ge_less ge_less_strategy simplex::fuzz::Expect::Accept;
         );
     };
-    (@stub $t:ty; $(
+    (@stub $c:ty; $(
         $name:ident $strategy:ident $expected_execution:expr;
     )+) => {
         $(
             #[simplex::fuzz]
             fn $name(context: simplex::TestContext<simplex::FuzzMode>) -> anyhow::Result<()> {
-                $crate::common::uint_fuzz::run_uint_fuzz::<$t>(
+                $crate::common::uint_fuzz::run_uint_fuzz::<$c>(
                     context,
-                    $crate::common::uint_fuzz::$strategy::<$t>(),
+                    $crate::common::uint_fuzz::$strategy::<
+                        $c,
+                        <$c as $crate::common::case::MathCase>::Uint,
+                    >(),
                     $expected_execution,
                 )
             }
         )+
-    };
-}
-
-/// Stamps node-free `#[test]` edge cases for the common operations of one width.
-///
-/// Each case runs the program locally through `common::unit` via
-/// (`DispatchCase::accepts` / `DispatchCase::rejects`).
-///
-/// # Usage
-///
-/// ```ignore
-/// mod unit {
-///     uint_unit_tests!(u8);
-/// }
-/// ```
-///
-/// The unsigned type must implement [`TestUintFuzz`]. Invoke the macro inside its own
-/// module: it brings `use` items, `type T` and a `case` helper into scope.
-///
-/// # How to expand it
-///
-/// **Add a case** to an existing operation: add a line to its `*_boundaries` test,
-/// `case(<op>, a, b, expected).accepts()` or `.rejects(<reason>)`.
-/// - `<op>` is a `CommonOp` variant (`CheckedAdd`, `Add`, ..., `Ge`).
-/// - `expected` is `Option<T>`; `gt` / `ge` read `Some(_)` as `true` and `None` as `false`.
-/// - `<reason>` is `AssertFailed` for a wrong value, or `PrunedBranch` for `unwrap(None)`
-///   (a safe op that overflows, or a `Some` expected from a checked op that returns `None`).
-///
-/// **Add an operation:** add its `CommonOp` variant, then a `// N. <op>` section with a
-/// `#[test] fn <op>_boundaries()`. `N` must match `is_selected(N, ..)` in `math.simf`.
-///
-/// Use generic bounds (`T::ZERO`, `T::ONE`, `T::MAX`, `T::HALF_MAX`, `T::MUL_BOUND`)
-/// so that every width that invokes the macro gets the case.
-#[macro_export]
-macro_rules! uint_unit_tests {
-    ($t:ty) => {
-        use $crate::common::case::DispatchCase;
-        use $crate::common::core::Expect::{AssertFailed, PrunedBranch};
-        use $crate::common::uint::CommonOp::*;
-        use $crate::common::uint::TestUint;
-        use $crate::common::uint_fuzz::TestUintFuzz;
-
-        type T = $t;
-
-        fn case(
-            op: $crate::common::uint::CommonOp,
-            a: T,
-            b: T,
-            expected: Option<T>,
-        ) -> <T as TestUintFuzz>::Case {
-            T::case(op as u8, a, b, expected)
-        }
-
-        // 0. checked_add
-        #[test]
-        fn checked_add_boundaries() {
-            case(CheckedAdd, T::HALF_MAX, T::HALF_MAX, Some(T::MAX - T::ONE)).accepts();
-            case(CheckedAdd, T::MAX, T::ZERO, Some(T::MAX)).accepts();
-            case(CheckedAdd, T::MAX, T::ONE, None).accepts();
-            case(CheckedAdd, T::MAX, T::MAX, None).accepts();
-            case(CheckedAdd, T::MAX, T::ONE, Some(T::ZERO)).rejects(PrunedBranch);
-            case(CheckedAdd, T::ONE, T::ONE, None).rejects(AssertFailed);
-            case(CheckedAdd, T::ONE, T::ONE, Some(T::ONE)).rejects(AssertFailed);
-        }
-
-        // 1. add
-        #[test]
-        fn add_boundaries() {
-            case(Add, T::MAX, T::ZERO, Some(T::MAX)).accepts();
-            case(Add, T::MAX, T::ONE, Some(T::ZERO)).rejects(PrunedBranch);
-            case(Add, T::ONE, T::ONE, Some(T::ONE)).rejects(AssertFailed);
-        }
-
-        // 2. checked_sub
-        #[test]
-        fn checked_sub_boundaries() {
-            case(CheckedSub, T::MAX, T::MAX, Some(T::ZERO)).accepts();
-            case(CheckedSub, T::MAX, T::ZERO, Some(T::MAX)).accepts();
-            case(CheckedSub, T::ZERO, T::ONE, None).accepts();
-            case(CheckedSub, T::ZERO, T::MAX, None).accepts();
-            case(CheckedSub, T::ZERO, T::ONE, Some(T::MAX)).rejects(PrunedBranch);
-            case(CheckedSub, T::ONE, T::ZERO, None).rejects(AssertFailed);
-        }
-
-        // 3. sub
-        #[test]
-        fn sub_boundaries() {
-            case(Sub, T::ONE, T::ONE, Some(T::ZERO)).accepts();
-            case(Sub, T::ZERO, T::ONE, Some(T::MAX)).rejects(PrunedBranch);
-            case(Sub, T::MAX, T::ONE, Some(T::MAX)).rejects(AssertFailed);
-        }
-
-        // 4. checked_mul
-        #[test]
-        fn checked_mul_boundaries() {
-            let below = T::MUL_BOUND - T::ONE;
-
-            case(CheckedMul, below, below, Some(below * below)).accepts();
-            case(CheckedMul, T::MAX, T::ONE, Some(T::MAX)).accepts();
-            case(CheckedMul, T::MAX, T::ZERO, Some(T::ZERO)).accepts();
-            case(CheckedMul, T::MUL_BOUND, T::MUL_BOUND, None).accepts();
-            case(CheckedMul, T::MAX, T::ONE + T::ONE, None).accepts();
-            case(CheckedMul, T::MAX, T::ONE + T::ONE, Some(T::MAX - T::ONE)).rejects(PrunedBranch);
-            case(CheckedMul, T::ONE, T::ONE, Some(T::ZERO)).rejects(AssertFailed);
-        }
-
-        // 5. mul
-        #[test]
-        fn mul_boundaries() {
-            case(Mul, T::MAX, T::ONE, Some(T::MAX)).accepts();
-            case(Mul, T::MUL_BOUND, T::MUL_BOUND, Some(T::ZERO)).rejects(PrunedBranch);
-        }
-
-        // 6. checked_div
-        #[test]
-        fn checked_div_boundaries() {
-            case(CheckedDiv, T::MAX, T::ONE, Some(T::MAX)).accepts();
-            case(CheckedDiv, T::MAX, T::MAX, Some(T::ONE)).accepts();
-            case(CheckedDiv, T::ONE, T::MAX, Some(T::ZERO)).accepts();
-            case(CheckedDiv, T::MAX, T::ZERO, None).accepts();
-            case(CheckedDiv, T::ZERO, T::ZERO, None).accepts();
-            case(CheckedDiv, T::MAX, T::ZERO, Some(T::ZERO)).rejects(PrunedBranch);
-            case(CheckedDiv, T::MAX, T::ONE, None).rejects(AssertFailed);
-        }
-
-        // 7. div
-        #[test]
-        fn div_boundaries() {
-            case(Div, T::MAX, T::MAX, Some(T::ONE)).accepts();
-            case(Div, T::MAX, T::ZERO, Some(T::ZERO)).rejects(PrunedBranch);
-        }
-
-        // 8. gt
-        // `Some(_)` encodes `true`, `None` encodes `false`.
-        #[test]
-        fn gt_boundaries() {
-            case(Gt, T::MAX, T::MAX - T::ONE, Some(T::ZERO)).accepts();
-            case(Gt, T::ONE, T::ZERO, Some(T::ZERO)).accepts();
-            case(Gt, T::MAX, T::MAX, None).accepts();
-            case(Gt, T::ZERO, T::ZERO, None).accepts();
-            case(Gt, T::ZERO, T::MAX, None).accepts();
-            case(Gt, T::MAX, T::MAX, Some(T::ZERO)).rejects(AssertFailed);
-        }
-
-        // 9. ge
-        #[test]
-        fn ge_boundaries() {
-            case(Ge, T::MAX, T::MAX, Some(T::ZERO)).accepts();
-            case(Ge, T::ZERO, T::ZERO, Some(T::ZERO)).accepts();
-            case(Ge, T::MAX, T::ZERO, Some(T::ZERO)).accepts();
-            case(Ge, T::MAX - T::ONE, T::MAX, None).accepts();
-            case(Ge, T::MAX - T::ONE, T::MAX, Some(T::ZERO)).rejects(AssertFailed);
-        }
     };
 }
