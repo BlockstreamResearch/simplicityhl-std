@@ -49,6 +49,19 @@ pub trait BitCase: DispatchCase + Debug {
 /// ```
 ///
 /// The test program must live at `simplicityhl_std::artifacts::tests::<width>::bit`.
+///
+/// # Extending
+///
+/// - **A new operation in the test program** (say `xor`): add a [`BitOp`] variant whose
+///   discriminant is its `is_selected(<index>, ..)`, with its reference in `BitOp::apply` and
+///   its result width in `BitOp::result_bits`. Then add `xor: $xor:ident` to the pattern below,
+///   an `@op` line for it and `xor: xor_<bits>` to every width's invocation.
+/// - **A new width:** only up to 4 bits; at 8 bits there are 65536 operand pairs, too many to
+///   check one by one, and the width needs fuzz tests instead. Add its name to
+///   `uint::num::bits_of`, create `tests/stdlib/<width>/bit.rs` with its line and declare
+///   `mod bit;` in the width's `mod.rs`.
+/// - **A new scenario:** write `fn <name><C: BitCase>(op: BitOp)` in `uint::bit::unit` and add
+///   it to the `@op` lines of the operations it applies to.
 #[macro_export]
 macro_rules! bit_tests {
     ($w:ident; and: $and:ident, or: $or:ident, eq: $eq:ident) => {
@@ -109,11 +122,19 @@ macro_rules! bit_tests {
             }
         }
 
-        $crate::bit_tests!(@op $and, And, [matches_reference, rejects_wrong_expected, rejects_missing_expected]);
-        $crate::bit_tests!(@op $or, Or, [matches_reference, rejects_wrong_expected, rejects_missing_expected]);
+        $crate::bit_tests!(@op $and, And, [
+            matches_reference,
+            rejects_wrong_expected,
+            rejects_missing_expected,
+        ]);
+        $crate::bit_tests!(@op $or, Or, [
+            matches_reference,
+            rejects_wrong_expected,
+            rejects_missing_expected,
+        ]);
         $crate::bit_tests!(@op $eq, Eq, [matches_reference, rejects_wrong_expected]);
     };
-    (@op $name:ident, $op:ident, [$($scenario:ident),*]) => {
+    (@op $name:ident, $op:ident, [$($scenario:ident),* $(,)?]) => {
         mod $name {
             mod unit {
                 $(

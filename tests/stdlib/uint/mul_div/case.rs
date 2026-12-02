@@ -59,8 +59,16 @@ pub fn by_zero<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T) -> C {
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live at
 /// `simplicityhl_std::artifacts::tests::<width>::mul_div`.
 ///
-/// **Add a scenario:** write a generic function in `uint::mul_div::unit` or
-/// `uint::mul_div::fuzz` and add it to the matching list below.
+/// # Extending
+///
+/// - **A new width:** implement [`UintFuzz`] for it in `uint::num`, create
+///   `tests/stdlib/<width>/mul_div.rs` with the line above and declare `mod mul_div;` in the
+///   width's `mod.rs`.
+/// - **A unit test:** write a generic function in `uint::mul_div::unit`, building cases with
+///   `fitting`, `overflows` or `by_zero`, and add its name to `unit` below.
+/// - **A fuzz test:** write a generic function in `uint::mul_div::fuzz` and add
+///   `<name> => <scenario>()` to `fuzz` below. For a reject test, `expected` must be the result
+///   without the guard under test, as in `overflows`, so nothing else can reject.
 #[macro_export]
 macro_rules! mul_div_tests {
     ($t:ident) => {

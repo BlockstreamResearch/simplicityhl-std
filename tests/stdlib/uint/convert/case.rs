@@ -35,6 +35,22 @@ pub trait ConvertCase: DispatchCase + Debug {
 ///
 /// `u2 as u8, exhaustive` stamps no fuzz tests: on a width this narrow the unit tests already
 /// check every value and every result bit.
+///
+/// # Extending
+///
+/// - **A new conversion in the test program:** keep the program's order, every lossless
+///   conversion before every narrowing one, and insert the function's name at the same
+///   position in the table. The position is the index, so a name in the wrong place tests
+///   another function, and two lossless conversions swapped still pass: compare the table
+///   with the `use` list at the top of `convert.simf`.
+/// - **A new width:** add its name to `uint::num::bits_of`, create
+///   `tests/stdlib/<width>/convert.rs` with its table and declare `mod convert;` in the width's
+///   `mod.rs`. Its Rust type must implement [`UintFuzz`](crate::uint::num::UintFuzz). Mark it
+///   `exhaustive` only if it is at most `EXHAUSTIVE_BITS` wide; wider widths fail to compile
+///   with it.
+/// - **A new kind of conversion** (say, a checked one returning `Option`): add a list to the
+///   pattern below and a module template for it next to `lossless` and `narrowing`, with
+///   scenarios in `uint::convert::{unit, fuzz}`.
 #[macro_export]
 macro_rules! convert_tests {
     ($w:ident; $($rest:tt)*) => {

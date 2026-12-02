@@ -15,6 +15,17 @@
 /// A unit test calls the scenario of the same name, with arguments if they follow the name
 /// (`rejects_overflow(8)`). A fuzz test names its scenario and arguments, so several tests can
 /// share one scenario.
+///
+/// # Extending
+///
+/// - **A new group of tests** (say `uint::shift`): write the scenarios in
+///   `uint/shift/{unit,fuzz}.rs` as `fn <name><C, T>(<args>)` and
+///   `fn <name><C, T>(context: &TestContext<FuzzMode>, <args>)`, where `C` is the case type
+///   and `T` the width's [`UintFuzz`](crate::uint::num::UintFuzz) type. Then write a
+///   `shift_tests!` macro that defines `Case` and calls this one with `shift` as `$module`,
+///   as `uint_math_tests!` does.
+/// - **A test with no fuzz counterpart, or the other way round:** leave the other list empty;
+///   both modules are always generated.
 #[macro_export]
 macro_rules! stamp_uint_tests {
     (

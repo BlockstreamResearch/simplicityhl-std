@@ -65,7 +65,7 @@ pub trait UintFuzz:
 }
 
 /// The bit width of the SimplicityHL type `name`, including the ones Rust lacks. Used in
-/// constants, so an unknown name fails to compile.
+/// constants, so an unknown name fails to compile. A new width needs an arm here.
 pub const fn bits_of(name: &str) -> u32 {
     match name.as_bytes() {
         b"u1" => 1,
@@ -81,6 +81,16 @@ pub const fn bits_of(name: &str) -> u32 {
 
 /// Also implements `common::uint::TestUint`, which `asserts` and the u128/u256 scenarios
 /// still use, with the width's `math` test program.
+///
+/// # Extending
+///
+/// - **A new width:** add `<width> => <twice as wide>` to the invocation below. The wide type
+///   holds the full product for `mul_wide` and `mul_div_wide`, so u128 and u256 (no Rust type
+///   twice as wide) need their own implementation. The width also needs a `math` test program
+///   at `simplicityhl_std::artifacts::tests::<width>::math`.
+/// - **A new method on [`UintFuzz`]:** declare it on the trait (with a default body if it can
+///   be written from the other methods, like `arb_from`) and implement it here once for every
+///   width.
 macro_rules! impl_uint {
     ($($t:ident => $wide:ty),+ $(,)?) => {
         $(

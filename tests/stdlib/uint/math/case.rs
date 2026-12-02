@@ -23,9 +23,20 @@ pub trait MathCase: DispatchCase + Debug {
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live
 /// at `simplicityhl_std::artifacts::tests::<width>::math`.
 ///
-/// **Add a unit test:** write a generic `*_boundaries` function in `uint::math::unit` and add
-/// its name to `unit`. **Add a fuzz test:** add `<name> => <scenario>(<args>)` to `fuzz`,
-/// using a scenario from `uint::math::fuzz`.
+/// # Extending
+///
+/// - **A new width:** implement [`UintFuzz`] for it in `uint::num`, create
+///   `tests/stdlib/<width>/math.rs` with the line above and declare `mod math;` in the
+///   width's `mod.rs`.
+/// - **A unit test:** write a generic `*_boundaries` function in `uint::math::unit` and add its
+///   name to `unit` below.
+/// - **A fuzz test:** add `<name> => <scenario>(<args>)` to `fuzz` below, with a scenario from
+///   `uint::math::fuzz`. Inputs come from `Arith::inputs` and `ordered_inputs` in
+///   `uint::math::ops`.
+/// - **A new operation in the test program:** add a `CommonOp` variant whose discriminant is
+///   its `is_selected(<index>, ..)`. An arithmetic one also needs an `Arith` variant, its
+///   reference in `UintFuzz::checked` / `UintFuzz::unguarded` and its inputs in
+///   `Arith::inputs`; then add tests as above.
 #[macro_export]
 macro_rules! uint_math_tests {
     ($t:ident) => {
