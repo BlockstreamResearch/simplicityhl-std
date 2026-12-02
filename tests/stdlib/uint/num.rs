@@ -1,4 +1,5 @@
 use std::fmt::Debug;
+use std::ops::{BitAnd, BitXor, Shl, Shr};
 
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
@@ -16,7 +17,16 @@ pub enum Arith {
 
 /// A width that the `uint` tests run for: value generators plus the reference arithmetic
 /// the expectations are computed from.
-pub trait UintFuzz: TestUint + From<u8> + Debug + 'static {
+pub trait UintFuzz:
+    TestUint
+    + From<u8>
+    + BitAnd<Output = Self>
+    + BitXor<Output = Self>
+    + Shl<u32, Output = Self>
+    + Shr<u32, Output = Self>
+    + Debug
+    + 'static
+{
     fn arb_any() -> BoxedStrategy<Self>;
 
     /// Generates a value in `low..=high`.
@@ -34,6 +44,11 @@ pub trait UintFuzz: TestUint + From<u8> + Debug + 'static {
 
     /// `self * rhs / divisor` as `(high, low)` halves.
     fn mul_div_wide(self, rhs: Self, divisor: Self) -> (Self, Self);
+
+    /// The largest value that fits in `bits` bits.
+    fn max_of(bits: u32) -> Self {
+        Self::MAX >> (Self::BITS - bits)
+    }
 
     fn arb_non_zero() -> BoxedStrategy<Self> {
         Self::arb_range(Self::ONE, Self::MAX)

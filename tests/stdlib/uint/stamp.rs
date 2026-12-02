@@ -12,13 +12,14 @@
 /// );
 /// ```
 ///
-/// A unit test calls the scenario of the same name. A fuzz test names its scenario and
-/// arguments, so several tests can share one scenario.
+/// A unit test calls the scenario of the same name, with arguments if they follow the name
+/// (`rejects_overflow(8)`). A fuzz test names its scenario and arguments, so several tests can
+/// share one scenario.
 #[macro_export]
 macro_rules! stamp_uint_tests {
     (
         $t:ty, $module:ident;
-        unit: [$($unit:ident),* $(,)?];
+        unit: [$($unit:ident $(($($unit_arg:expr),* $(,)?))?),* $(,)?];
         fuzz: [$($fuzz:ident => $scenario:ident($($arg:expr),* $(,)?)),* $(,)?];
     ) => {
         mod unit {
@@ -28,7 +29,7 @@ macro_rules! stamp_uint_tests {
             $(
                 #[test]
                 fn $unit() {
-                    $crate::uint::$module::unit::$unit::<super::Case, $t>();
+                    $crate::uint::$module::unit::$unit::<super::Case, $t>($($($unit_arg),*)?);
                 }
             )*
         }
