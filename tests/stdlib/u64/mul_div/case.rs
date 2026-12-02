@@ -28,6 +28,13 @@ impl Case {
         u64::try_from(quotient).ok()
     }
 
+    /// What `mul_div_64` returns without its overflow guard: the low half of the quotient.
+    pub fn unguarded_mul_div(a: u64, b: u64, c: u64) -> u64 {
+        let quotient = (u128::from(a) * u128::from(b)) / u128::from(c);
+
+        quotient as u64
+    }
+
     fn new(function: FunctionToTest) -> Self {
         Self {
             witness: U64MulDivTestWitness {
@@ -73,6 +80,14 @@ pub fn mul_div_fitting(a: u64, b: u64, c: u64) -> Case {
     Case::mul_div(a, b, c, expected)
 }
 
-pub fn mul_div_fails(a: u64, b: u64, c: u64) -> Case {
-    Case::mul_div(a, b, c, 0)
+/// An overflow and a wrong `expected` both fail as `AssertFailed`, so `expected` is the
+/// result without the overflow guard: only the guard can reject.
+pub fn mul_div_overflows(a: u64, b: u64, c: u64) -> Case {
+    Case::mul_div(a, b, c, Case::unguarded_mul_div(a, b, c))
+}
+
+/// `div_mod_128` asserts a non-zero divisor before dividing, so the result without that
+/// guard is not defined and `0` is only a placeholder.
+pub fn mul_div_by_zero(a: u64, b: u64) -> Case {
+    Case::mul_div(a, b, 0, 0)
 }

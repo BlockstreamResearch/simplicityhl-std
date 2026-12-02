@@ -28,6 +28,13 @@ impl Case {
         u8::try_from(quotient).ok()
     }
 
+    /// What `mul_div_8` returns without its overflow guard: the low half of the quotient.
+    pub fn unguarded_mul_div(a: u8, b: u8, c: u8) -> u8 {
+        let quotient = (u16::from(a) * u16::from(b)) / u16::from(c);
+
+        quotient as u8
+    }
+
     fn new(function: FunctionToTest) -> Self {
         Self {
             witness: U8MulDivTestWitness {
@@ -73,6 +80,14 @@ pub fn mul_div_fitting(a: u8, b: u8, c: u8) -> Case {
     Case::mul_div(a, b, c, expected)
 }
 
-pub fn mul_div_fails(a: u8, b: u8, c: u8) -> Case {
-    Case::mul_div(a, b, c, 0)
+/// An overflow and a wrong `expected` both fail as `AssertFailed`, so `expected` is the
+/// result without the overflow guard: only the guard can reject.
+pub fn mul_div_overflows(a: u8, b: u8, c: u8) -> Case {
+    Case::mul_div(a, b, c, Case::unguarded_mul_div(a, b, c))
+}
+
+/// `0` is what `jet::divide_16` returns for a zero divisor, so only the zero-divisor
+/// guard can reject.
+pub fn mul_div_by_zero(a: u8, b: u8) -> Case {
+    Case::mul_div(a, b, 0, 0)
 }

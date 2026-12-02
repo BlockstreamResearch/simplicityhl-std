@@ -23,6 +23,21 @@ pub trait TestUintFuzz: TestUint + Debug + 'static {
     /// Generates a value in the inclusive interval `low..=high`.
     fn arb_fitting(low: Self, high: Self) -> BoxedStrategy<Self>;
 
+    fn wrapped_add(self, rhs: Self) -> Self;
+
+    fn wrapped_sub(self, rhs: Self) -> Self;
+
+    fn wrapped_mul(self, rhs: Self) -> Self;
+
+    /// Generates a value in `low..=MAX`, half of the time exactly `low`, so the
+    /// boundary that a uniform draw almost never hits on wide types gets exercised.
+    fn arb_from(low: Self) -> BoxedStrategy<Self> {
+        Just(low)
+            .boxed()
+            .prop_union(Self::arb_fitting(low, Self::MAX))
+            .boxed()
+    }
+
     /// Generates an addend in the fitting range used by `uint.rs`.
     fn arb_fitting_addend() -> BoxedStrategy<Self> {
         Self::arb_fitting(Self::ZERO, Self::HALF_MAX)
@@ -45,6 +60,37 @@ fn uint_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>(
         .boxed()
 }
 
+/// `a + b > MAX`, with `b` biased towards the smallest overflowing addend.
+fn add_overflow_inputs<T: TestUintFuzz>() -> BoxedStrategy<(T, T)> {
+    T::arb_fitting(T::ONE, T::MAX)
+        .prop_flat_map(|a| (Just(a), T::arb_from(T::MAX - a + T::ONE)))
+        .boxed()
+}
+
+/// `a < b`, with `b` biased towards `a + 1`.
+fn sub_overflow_inputs<T: TestUintFuzz>() -> BoxedStrategy<(T, T)> {
+    T::arb_fitting(T::ZERO, T::MAX - T::ONE)
+        .prop_flat_map(|a| (Just(a), T::arb_from(a + T::ONE)))
+        .boxed()
+}
+
+/// `a * b <= MAX`: both factors below `MUL_BOUND`, or any `a` with `b` up to `MAX / a`.
+fn mul_fitting_inputs<T: TestUintFuzz>() -> BoxedStrategy<(T, T)> {
+    let below_bound = (T::arb_fitting_multiplier(), T::arb_fitting_multiplier()).boxed();
+    let up_to_max = T::arb_non_zero()
+        .prop_flat_map(|a| (Just(a), T::arb_fitting(T::ZERO, T::MAX / a)))
+        .boxed();
+
+    below_bound.prop_union(up_to_max).boxed()
+}
+
+/// `a * b > MAX`, with `b` biased towards the smallest overflowing factor `MAX / a + 1`.
+fn mul_overflow_inputs<T: TestUintFuzz>() -> BoxedStrategy<(T, T)> {
+    T::arb_fitting(T::ONE + T::ONE, T::MAX)
+        .prop_flat_map(|a| (Just(a), T::arb_from(T::MAX / a + T::ONE)))
+        .boxed()
+}
+
 pub fn checked_add_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedAdd,
@@ -57,7 +103,7 @@ pub fn checked_add_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() ->
 pub fn checked_add_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedAdd,
-        (Just(T::MAX), T::arb_non_zero())
+        add_overflow_inputs::<T>()
             .prop_map(|(a, b)| (a, b, None))
             .boxed(),
     )
@@ -75,8 +121,8 @@ pub fn safe_add_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> Bo
 pub fn safe_add_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Add,
-        (Just(T::MAX), T::arb_non_zero())
-            .prop_map(|(a, b)| (a, b, Some(T::ZERO)))
+        add_overflow_inputs::<T>()
+            .prop_map(|(a, b)| (a, b, Some(a.wrapped_add(b))))
             .boxed(),
     )
 }
@@ -93,8 +139,8 @@ pub fn checked_sub_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() ->
 pub fn checked_sub_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedSub,
-        T::arb_fitting(T::ZERO, T::MAX - T::ONE)
-            .prop_flat_map(|a| T::arb_fitting(a + T::ONE, T::MAX).prop_map(move |b| (a, b, None)))
+        sub_overflow_inputs::<T>()
+            .prop_map(|(a, b)| (a, b, None))
             .boxed(),
     )
 }
@@ -111,10 +157,8 @@ pub fn safe_sub_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> Bo
 pub fn safe_sub_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Sub,
-        T::arb_fitting(T::ZERO, T::MAX - T::ONE)
-            .prop_flat_map(|a| {
-                T::arb_fitting(a + T::ONE, T::MAX).prop_map(move |b| (a, b, Some(T::ZERO)))
-            })
+        sub_overflow_inputs::<T>()
+            .prop_map(|(a, b)| (a, b, Some(a.wrapped_sub(b))))
             .boxed(),
     )
 }
@@ -122,7 +166,7 @@ pub fn safe_sub_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> B
 pub fn checked_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedMul,
-        (T::arb_fitting_multiplier(), T::arb_fitting_multiplier())
+        mul_fitting_inputs::<T>()
             .prop_map(|(a, b)| (a, b, Some(a * b)))
             .boxed(),
     )
@@ -131,7 +175,7 @@ pub fn checked_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() ->
 pub fn checked_mul_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::CheckedMul,
-        (Just(T::MAX), T::arb_fitting(T::ONE + T::ONE, T::MAX))
+        mul_overflow_inputs::<T>()
             .prop_map(|(a, b)| (a, b, None))
             .boxed(),
     )
@@ -140,7 +184,7 @@ pub fn checked_mul_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -
 pub fn safe_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Mul,
-        (T::arb_fitting_multiplier(), T::arb_fitting_multiplier())
+        mul_fitting_inputs::<T>()
             .prop_map(|(a, b)| (a, b, Some(a * b)))
             .boxed(),
     )
@@ -149,8 +193,8 @@ pub fn safe_mul_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> Bo
 pub fn safe_mul_overflow_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Mul,
-        (Just(T::MAX), T::arb_fitting(T::ONE + T::ONE, T::MAX))
-            .prop_map(|(a, b)| (a, b, Some(T::ZERO)))
+        mul_overflow_inputs::<T>()
+            .prop_map(|(a, b)| (a, b, Some(a.wrapped_mul(b))))
             .boxed(),
     )
 }
@@ -180,6 +224,8 @@ pub fn safe_div_fitting_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> Bo
     )
 }
 
+/// `Some(ZERO)` is what `jet::divide_N(a, 0)` returns, so as in `safe_add_overflow_strategy`
+/// only the zero-divisor guard can reject.
 pub fn safe_div_by_zero_strategy<C: MathCase<Uint = T>, T: TestUintFuzz>() -> BoxedStrategy<C> {
     uint_strategy(
         CommonOp::Div,

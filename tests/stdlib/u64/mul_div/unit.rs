@@ -28,14 +28,14 @@ fn mul_div_64_intermediate_overflow() {
 
 #[test]
 fn mul_div_64_rejects_result_overflow() {
-    case::mul_div_fails(u64::MAX, 2, 1).rejects(AssertFailed);
-    case::mul_div_fails(u64::MAX, u64::MAX, u64::MAX - 1).rejects(AssertFailed);
+    case::mul_div_overflows(u64::MAX, 2, 1).rejects(AssertFailed);
+    case::mul_div_overflows(u64::MAX, u64::MAX, u64::MAX - 1).rejects(AssertFailed);
 }
 
 #[test]
 fn mul_div_64_rejects_div_by_zero() {
-    case::mul_div_fails(1, 1, 0).rejects(AssertFailed);
-    case::mul_div_fails(0, 0, 0).rejects(AssertFailed);
+    case::mul_div_by_zero(1, 1).rejects(AssertFailed);
+    case::mul_div_by_zero(0, 0).rejects(AssertFailed);
 }
 
 #[test]

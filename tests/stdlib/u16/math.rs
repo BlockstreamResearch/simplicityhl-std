@@ -77,6 +77,18 @@ impl TestUintFuzz for u16 {
         assert!(low <= high);
         (low..=high).boxed()
     }
+
+    fn wrapped_add(self, rhs: Self) -> Self {
+        self.wrapping_add(rhs)
+    }
+
+    fn wrapped_sub(self, rhs: Self) -> Self {
+        self.wrapping_sub(rhs)
+    }
+
+    fn wrapped_mul(self, rhs: Self) -> Self {
+        self.wrapping_mul(rhs)
+    }
 }
 
 mod fuzz {

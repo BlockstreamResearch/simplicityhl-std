@@ -1,4 +1,5 @@
 use simplex::fuzz::proptest::prelude::{Just, any};
+use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::{FuzzMode, TestContext};
 
@@ -29,12 +30,19 @@ fn arb_intermediate_overflow() -> impl Strategy<Value = (u8, u8, u8)> {
     (2..=u8::MAX).prop_flat_map(|a| (Just(a), Just(u8::MAX), a..=u8::MAX))
 }
 
+/// `a * b / c > MAX`, with `c` biased towards the largest such divisor, where the
+/// quotient exceeds `MAX` by the least.
 fn arb_result_overflow() -> impl Strategy<Value = (u8, u8, u8)> {
-    (2..=u8::MAX).prop_flat_map(|a| (Just(a), Just(u8::MAX), 1..a))
-}
+    (arb_u8(), arb_u8())
+        .prop_filter("the product exceeds u8", |&(a, b)| {
+            u16::from(a) * u16::from(b) > u16::from(u8::MAX)
+        })
+        .prop_flat_map(|(a, b)| {
+            let max_c = u8::try_from((u16::from(a) * u16::from(b)) >> u8::BITS)
+                .expect("the product is below 2^16");
 
-fn arb_zero_divisor() -> impl Strategy<Value = (u8, u8, u8)> {
-    (arb_u8(), arb_u8(), Just(0))
+            (Just(a), Just(b), prop_oneof![Just(max_c), 1..=max_c])
+        })
 }
 
 // 0. mul_div
@@ -62,13 +70,13 @@ fn mul_div_8_intermediate_overflow(context: TestContext<FuzzMode>) {
 #[simplex::fuzz]
 fn mul_div_8_rejects_result_overflow(context: TestContext<FuzzMode>) {
     rejects(&context, arb_result_overflow(), |(a, b, c)| {
-        case::mul_div_fails(a, b, c)
+        case::mul_div_overflows(a, b, c)
     });
 }
 
 #[simplex::fuzz]
 fn mul_div_8_rejects_div_by_zero(context: TestContext<FuzzMode>) {
-    rejects(&context, arb_zero_divisor(), |(a, b, c)| {
-        case::mul_div_fails(a, b, c)
+    rejects(&context, (arb_u8(), arb_u8()), |(a, b)| {
+        case::mul_div_by_zero(a, b)
     });
 }
