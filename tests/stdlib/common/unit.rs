@@ -223,7 +223,6 @@ macro_rules! uint_unit_tests {
         }
 
         // 8. gt
-        // `Some(_)` encodes `true`, `None` encodes `false`.
         #[test]
         fn gt_boundaries() {
             case(Gt, T::MAX, T::MAX - T::ONE, Some(T::ZERO)).accepts();
