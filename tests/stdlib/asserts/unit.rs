@@ -207,3 +207,15 @@ fn assert_none_256_rejects_some() {
     case::assert_none_256(Some([0; 32])).rejects(AssertFailed);
     case::assert_none_256(Some([u8::MAX; 32])).rejects(AssertFailed);
 }
+
+// 16. assert_none_bool
+#[test]
+fn assert_none_bool_accepts_none() {
+    case::assert_none_bool(None).accepts();
+}
+
+#[test]
+fn assert_none_bool_rejects_some() {
+    case::assert_none_bool(Some(0)).rejects(AssertFailed);
+    case::assert_none_bool(Some(1)).rejects(AssertFailed);
+}
