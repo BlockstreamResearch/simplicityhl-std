@@ -14,21 +14,6 @@ pub trait ConvertCase: DispatchCase + Debug {
     fn new(a: Self::Uint, expected: Self::Uint) -> Self;
 }
 
-/// The bit width of the SimplicityHL type `name`, including the ones Rust lacks. Used in
-/// constants, so an unknown name fails to compile.
-pub const fn bits_of(name: &str) -> u32 {
-    match name.as_bytes() {
-        b"u1" => 1,
-        b"u2" => 2,
-        b"u4" => 4,
-        b"u8" => 8,
-        b"u16" => 16,
-        b"u32" => 32,
-        b"u64" => 64,
-        _ => panic!("not a SimplicityHL unsigned type"),
-    }
-}
-
 /// Stamps the `convert` unit and fuzz tests for one width, one module per conversion.
 ///
 /// In `tests/stdlib/<width>/convert.rs`:
@@ -47,13 +32,22 @@ pub const fn bits_of(name: &str) -> u32 {
 /// values that fit in the type after `=>` and rejects the rest. A width with no Rust type of its
 /// own names the type it is passed as: `u2 as u8`. The test program must live at
 /// `simplicityhl_std::artifacts::tests::<width>::convert`.
+///
+/// `u2 as u8, exhaustive` stamps no fuzz tests: on a width this narrow the unit tests already
+/// check every value and every result bit.
 #[macro_export]
 macro_rules! convert_tests {
     ($w:ident; $($rest:tt)*) => {
-        $crate::convert_tests!($w as $w; $($rest)*);
+        $crate::convert_tests!(@expand $w as $w, fuzzed; $($rest)*);
+    };
+    ($w:ident as $t:ident; $($rest:tt)*) => {
+        $crate::convert_tests!(@expand $w as $t, fuzzed; $($rest)*);
+    };
+    ($w:ident as $t:ident, exhaustive; $($rest:tt)*) => {
+        $crate::convert_tests!(@expand $w as $t, exhaustive; $($rest)*);
     };
     (
-        $w:ident as $t:ident;
+        @expand $w:ident as $t:ident, $mode:ident;
         lossless: [$($lossless:ident),* $(,)?];
         narrowing: [$($narrowing:ident => $target:ident),* $(,)?];
     ) => {
@@ -92,7 +86,7 @@ macro_rules! convert_tests {
         impl<const INDEX: u8> $crate::uint::convert::case::ConvertCase for Conversion<INDEX> {
             type Uint = $t;
 
-            const SOURCE_BITS: u32 = $crate::uint::convert::case::bits_of(stringify!($w));
+            const SOURCE_BITS: u32 = $crate::uint::num::bits_of(stringify!($w));
 
             fn new(a: $t, expected: $t) -> Self {
                 Conversion {
@@ -108,9 +102,9 @@ macro_rules! convert_tests {
         $(
             mod $lossless {
                 type Case = super::Conversion<{ super::Function::$lossless as u8 }>;
-                const FITS: u32 = $crate::uint::convert::case::bits_of(stringify!($w));
+                const FITS: u32 = $crate::uint::num::bits_of(stringify!($w));
 
-                $crate::stamp_uint_tests!($t, convert;
+                $crate::convert_tests!(@stamp $mode, $t;
                     unit: [preserves_value(FITS), rejects_wrong_expected(FITS)];
                     fuzz: [
                         preserves_value        => preserves_value(FITS),
@@ -123,9 +117,9 @@ macro_rules! convert_tests {
         $(
             mod $narrowing {
                 type Case = super::Conversion<{ super::Function::$narrowing as u8 }>;
-                const FITS: u32 = $crate::uint::convert::case::bits_of(stringify!($target));
+                const FITS: u32 = $crate::uint::num::bits_of(stringify!($target));
 
-                $crate::stamp_uint_tests!($t, convert;
+                $crate::convert_tests!(@stamp $mode, $t;
                     unit: [
                         preserves_value(FITS),
                         rejects_overflow(FITS),
@@ -139,5 +133,17 @@ macro_rules! convert_tests {
                 );
             }
         )*
+    };
+    (@stamp fuzzed, $t:ident; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
+        $crate::stamp_uint_tests!($t, convert; unit: [$($unit)*]; fuzz: [$($fuzz)*];);
+    };
+    (@stamp exhaustive, $t:ident; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
+        const _: () = assert!(
+            <Case as $crate::uint::convert::case::ConvertCase>::SOURCE_BITS
+                <= $crate::uint::convert::unit::EXHAUSTIVE_BITS,
+            "the unit tests check only samples of this width, keep its fuzz tests",
+        );
+
+        $crate::stamp_uint_tests!($t, convert; unit: [$($unit)*]; fuzz: [];);
     };
 }

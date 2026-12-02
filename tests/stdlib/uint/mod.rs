@@ -1,3 +1,5 @@
+pub mod bit;
+pub mod check;
 pub mod convert;
 pub mod math;
 pub mod mul_div;

@@ -64,6 +64,21 @@ pub trait UintFuzz:
     }
 }
 
+/// The bit width of the SimplicityHL type `name`, including the ones Rust lacks. Used in
+/// constants, so an unknown name fails to compile.
+pub const fn bits_of(name: &str) -> u32 {
+    match name.as_bytes() {
+        b"u1" => 1,
+        b"u2" => 2,
+        b"u4" => 4,
+        b"u8" => 8,
+        b"u16" => 16,
+        b"u32" => 32,
+        b"u64" => 64,
+        _ => panic!("not a SimplicityHL unsigned type"),
+    }
+}
+
 /// Also implements `common::uint::TestUint`, which `asserts` and the u128/u256 scenarios
 /// still use, with the width's `math` test program.
 macro_rules! impl_uint {
