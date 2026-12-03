@@ -2,6 +2,7 @@ mod common;
 
 mod asserts;
 mod binary;
+mod compare;
 mod secp256k1;
 mod timelocks;
 mod u1;

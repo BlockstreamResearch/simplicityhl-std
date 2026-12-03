@@ -11,6 +11,7 @@
 - Fuzz tests for `u1`, `u2`, `u4`, `u8`, `u16`, `u32` and `u64` math, `mul_div`, conversion and bit functions.
 - `enforce_relative_distance` and `enforce_relative_duration`, replacements for the deprecated `jet::check_lock_distance` and `jet::check_lock_duration`.
 - Functions for retrieving issuance and reissuance information.
+- Comparison functions for `Confidential1`, `Amount1`, `TokenAmount1`.
 
 ### Changed
 - Bumped Simplex to 0.2.0.
