@@ -13,7 +13,8 @@ use crate::lib::asserts::{
     assert_none_32,
     assert_none_64,
     assert_none_128,
-    assert_none_256
+    assert_none_256,
+    assert_none_bool
 };
 
 use crate::tests::support::dispatch::is_selected;
@@ -132,6 +133,18 @@ fn main() {
     match is_selected(14, fn_idx) {
         true => {
             assert_none_256(a_u256);
+        },
+        false => (),
+    };
+
+    match is_selected(15, fn_idx) {
+        true => {
+            let a_bool: Option<bool> = match a_u1 {
+                Some(e: u1) => Some(<u1>::into(e)),
+                None => None,
+            };
+
+            assert_none_bool(a_bool);
         },
         false => (),
     };

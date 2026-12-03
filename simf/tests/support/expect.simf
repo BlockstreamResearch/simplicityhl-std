@@ -10,12 +10,14 @@ use crate::lib::asserts::{
     assert_eq_64,
     assert_eq_128,
     assert_eq_256,
+    assert_eq_bool,
     assert_none_8,
     assert_none_16,
     assert_none_32,
     assert_none_64,
     assert_none_128,
-    assert_none_256
+    assert_none_256,
+    assert_none_bool
 };
 use crate::lib::binary::not;
 use crate::lib::u128::bit::eq_128;
@@ -70,6 +72,13 @@ pub fn assert_eq_opt_256(result: Option<u256>, expected: Option<u256>) {
     match expected {
         Some(e: u256) => assert_eq_256(unwrap(result), e),
         None => assert_none_256(result),
+    }
+}
+
+pub fn assert_eq_opt_bool(result: Option<bool>, expected: Option<bool>) {
+    match expected {
+        Some(e: bool) => assert_eq_bool(unwrap(result), e),
+        None => assert_none_bool(result),
     }
 }
 
