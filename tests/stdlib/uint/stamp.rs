@@ -24,12 +24,14 @@
 ///   and `T` the width's [`UintFuzz`](crate::uint::num::UintFuzz) type. Then write a
 ///   `shift_tests!` macro that defines `Case` and calls this one with `shift` as `$module`,
 ///   as `uint_math_tests!` does.
+/// - **A group nested in another**: pass its path as `$module`б `bit::wide` instead
+///   of `uint::bit::wide`. (`uint` appended automatically)
 /// - **A test with no fuzz counterpart, or the other way round:** leave the other list empty;
 ///   both modules are always generated.
 #[macro_export]
 macro_rules! stamp_uint_tests {
     (
-        $t:ty, $module:ident;
+        $t:ty, $($module:ident)::+;
         unit: [$($unit:ident $(($($unit_arg:expr),* $(,)?))?),* $(,)?];
         fuzz: [$($fuzz:ident => $scenario:ident($($arg:expr),* $(,)?)),* $(,)?];
     ) => {
@@ -37,10 +39,13 @@ macro_rules! stamp_uint_tests {
             #[allow(unused_imports)]
             use super::*;
 
+            #[allow(unused_imports)]
+            use $crate::uint::$($module)::+ as scenarios;
+
             $(
                 #[test]
                 fn $unit() {
-                    $crate::uint::$module::unit::$unit::<super::Case, $t>($($($unit_arg),*)?);
+                    scenarios::unit::$unit::<super::Case, $t>($($($unit_arg),*)?);
                 }
             )*
         }
@@ -49,10 +54,13 @@ macro_rules! stamp_uint_tests {
             #[allow(unused_imports)]
             use super::*;
 
+            #[allow(unused_imports)]
+            use $crate::uint::$($module)::+ as scenarios;
+
             $(
                 #[simplex::fuzz]
                 fn $fuzz(context: simplex::TestContext<simplex::FuzzMode>) {
-                    $crate::uint::$module::fuzz::$scenario::<super::Case, $t>(&context, $($arg),*);
+                    scenarios::fuzz::$scenario::<super::Case, $t>(&context, $($arg),*);
                 }
             )*
         }
