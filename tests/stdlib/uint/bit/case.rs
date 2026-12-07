@@ -2,7 +2,6 @@ use std::fmt::Debug;
 
 use crate::common::case::DispatchCase;
 
-/// The operations of a `bit` test program, in the order of their `is_selected(<index>, ..)`.
 #[derive(Clone, Copy, Debug)]
 pub enum BitOp {
     And = 0,
@@ -11,7 +10,6 @@ pub enum BitOp {
 }
 
 impl BitOp {
-    /// The reference result, with `Eq` as `1` or `0`.
     pub fn apply(self, a: u8, b: u8) -> u8 {
         match self {
             BitOp::And => a & b,
@@ -32,10 +30,10 @@ impl BitOp {
 pub trait BitCase: DispatchCase + Debug {
     const BITS: u32;
 
-    /// Builds the case for `op(a, b)` checked against `expected`; for `Eq`, `1` is `true`.
+    /// Builds the case for `op(a, b)` checked against `expected`.
     fn new(op: BitOp, a: u8, b: u8, expected: u8) -> Self;
 
-    /// `And` and `Or` with no `expected`, which the program `unwrap`s.
+    /// Builds the case for `op(a, b)`, utilizing `unwrap` logic.
     fn without_expected(op: BitOp, a: u8, b: u8) -> Self;
 }
 
@@ -56,12 +54,12 @@ pub trait BitCase: DispatchCase + Debug {
 ///   discriminant is its `is_selected(<index>, ..)`, with its reference in `BitOp::apply` and
 ///   its result width in `BitOp::result_bits`. Then add `xor: $xor:ident` to the pattern below,
 ///   an `@op` line for it and `xor: xor_<bits>` to every width's invocation.
-/// - **A new width:** only up to 4 bits; at 8 bits there are 65536 operand pairs, too many to
-///   check one by one, and the width needs fuzz tests instead. Add its name to
-///   `uint::num::bits_of`, create `tests/stdlib/<width>/bit.rs` with its line and declare
-///   `mod bit;` in the width's `mod.rs`.
-/// - **A new scenario:** write `fn <name><C: BitCase>(op: BitOp)` in `uint::bit::unit` and add
-///   it to the `@op` lines of the operations it applies to.
+/// - **A new width:** only `u1`, `u2` or `u4` (4 bits or fewer). Every scenario runs the
+///   program once per operand pair, and there are 2^(2 * bits) pairs: 16 for `u2`, 256 for `u4`.
+/// - **A new scenario:** write `fn <name><C: BitCase>(op: BitOp)` in `uint::bit::unit`, then
+///   add `<name>` to the `@op` lists below of the operations it applies to. For example,
+///   `commutes`, checking that `op(a, b)` and `op(b, a)` give the same result, applies to all
+///   three: add it to the `And`, `Or` and `Eq` lists.
 #[macro_export]
 macro_rules! bit_tests {
     ($w:ident; and: $and:ident, or: $or:ident, eq: $eq:ident) => {

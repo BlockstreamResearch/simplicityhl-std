@@ -1,5 +1,5 @@
 use std::fmt::Debug;
-use std::ops::{BitAnd, BitXor, Shl, Shr};
+use std::ops::{BitAnd, BitOr, BitXor, Shl, Shr};
 
 use primitive_types::U256;
 
@@ -24,6 +24,7 @@ pub trait UintFuzz:
     TestUint
     + From<u8>
     + BitAnd<Output = Self>
+    + BitOr<Output = Self>
     + BitXor<Output = Self>
     + Shl<u32, Output = Self>
     + Shr<u32, Output = Self>
