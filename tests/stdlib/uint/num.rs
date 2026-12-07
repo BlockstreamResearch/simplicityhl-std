@@ -6,6 +6,7 @@ use primitive_types::U256;
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
+use crate::common::core::Expect;
 use crate::common::uint::TestUint;
 
 /// An arithmetic operation with a checked (`Option`) and a safe (`unwrap`ping) variant.
@@ -29,6 +30,8 @@ pub trait UintFuzz:
     + Debug
     + 'static
 {
+    const DIV_BY_ZERO: Expect = Expect::PrunedBranch;
+
     fn arb_any() -> BoxedStrategy<Self>;
 
     /// Generates a value in `low..=high`.
@@ -202,6 +205,8 @@ mod u128_impl {
     }
 
     impl UintFuzz for u128 {
+        const DIV_BY_ZERO: Expect = Expect::AssertFailed;
+
         fn arb_any() -> BoxedStrategy<Self> {
             simplex::fuzz::proptest::prelude::any::<u128>().boxed()
         }
