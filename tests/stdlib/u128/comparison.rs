@@ -131,12 +131,28 @@ fn le_128_bigger(context: simplex::TestContext) -> anyhow::Result<()> {
 mod comparison_tests_fuzz {
     use super::*;
 
-    use simplex::simplicityhl::{Arguments, WitnessValues};
-
-    use simplex::fuzz::Expect;
     use simplex::fuzz::proptest::prelude::any;
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
     use simplex::{FuzzMode, TestContext};
+
+    use crate::common::case::DispatchCase;
+
+    /// A u128::comparison witness, run by the `common::fuzz` helpers.
+    struct ComparisonCase(U128TestCompareWitness);
+
+    impl DispatchCase for ComparisonCase {
+        type Program = U128TestCompareProgram;
+
+        const PROGRAM_NAME: &'static str = "u128::comparison";
+
+        fn arguments() -> U128TestCompareArguments {
+            U128TestCompareArguments {}
+        }
+
+        fn into_witness(self) -> U128TestCompareWitness {
+            self.0
+        }
+    }
 
     fn arb_u128() -> impl Strategy<Value = u128> {
         any::<u128>()
@@ -180,7 +196,7 @@ mod comparison_tests_fuzz {
             self
         }
 
-        fn into_witness(self, witness: U128TestCompareWitness) -> WitnessValues {
+        fn into_witness(self, witness: U128TestCompareWitness) -> U128TestCompareWitness {
             Case { witness }
                 .args(
                     self.first_arg.expect("no first arg in witness"),
@@ -188,7 +204,6 @@ mod comparison_tests_fuzz {
                 )
                 .flag(self.expected.expect("no expected arg in witness"))
                 .witness
-                .into()
         }
     }
 
@@ -196,19 +211,13 @@ mod comparison_tests_fuzz {
         case: Case,
         context: TestContext<FuzzMode>,
         inputs: Option<BoxedStrategy<FuzzCase>>,
-        name: &'static str,
     }
 
-    fn case_fuzz(
-        function: FunctionToTest,
-        context: TestContext<FuzzMode>,
-        name: &'static str,
-    ) -> FuzzCaseBuilder {
+    fn case_fuzz(function: FunctionToTest, context: TestContext<FuzzMode>) -> FuzzCaseBuilder {
         FuzzCaseBuilder {
             case: case(function),
             context,
             inputs: None,
-            name,
         }
     }
 
@@ -220,24 +229,12 @@ mod comparison_tests_fuzz {
 
         fn run(self) -> anyhow::Result<()> {
             let witness = self.case.witness;
+            let inputs = self.inputs.expect("a fuzz strategy must be specified");
+            let build =
+                move |fuzz_case: FuzzCase| ComparisonCase(fuzz_case.into_witness(witness.clone()));
 
-            let strategy = self
-                .inputs
-                .expect("a fuzz strategy must be specified")
-                .prop_map(move |fuzz_case| {
-                    let arguments: Arguments = U128TestCompareArguments {}.into();
-                    let witness: WitnessValues = fuzz_case.into_witness(witness.clone());
+            crate::common::fuzz::accepts(&self.context, inputs, build);
 
-                    (arguments, witness)
-                });
-
-            crate::common::fuzz::run::<U128TestCompareProgram>(
-                &self.context,
-                strategy,
-                self.name,
-                Expect::Accept,
-                None,
-            );
             Ok(())
         }
     }
@@ -247,7 +244,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [is_zero_128_true, is_zero_128_false]
     #[simplex::fuzz]
     fn is_zero(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(IsZero128, context, "u128 is zero")
+        case_fuzz(IsZero128, context)
             .strategy(arb_u128().prop_map(|a| FuzzCase::first_arg(a).second_arg(0).expect(a == 0)))
             .run()
     }
@@ -257,7 +254,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [lt_128_less, lt_128_eq, lt_128_bigger]
     #[simplex::fuzz]
     fn lt(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Lt128, context, "u128 less than")
+        case_fuzz(Lt128, context)
             .strategy(
                 (arb_u128(), arb_u128())
                     .prop_map(|(a, b)| FuzzCase::first_arg(a).second_arg(b).expect(a < b)),
@@ -270,7 +267,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [le_128_less, le_128_eq, le_128_bigger]
     #[simplex::fuzz]
     fn le(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Le128, context, "u128 less than or equal")
+        case_fuzz(Le128, context)
             .strategy(
                 (arb_u128(), arb_u128())
                     .prop_map(|(a, b)| FuzzCase::first_arg(a).second_arg(b).expect(a <= b)),
@@ -283,17 +280,13 @@ mod comparison_tests_fuzz {
     // Represents tests: [le_128_eq]
     #[simplex::fuzz]
     fn equal_operands(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(
-            Le128,
-            context,
-            "u128 less than or equal with equal operands",
-        )
-        .strategy(arb_u128().prop_map(|a| {
-            FuzzCase::first_arg(a)
-                .second_arg(a)
-                .expect(EXPECT_LESS_OR_EQUAL)
-        }))
-        .run()
+        case_fuzz(Le128, context)
+            .strategy(arb_u128().prop_map(|a| {
+                FuzzCase::first_arg(a)
+                    .second_arg(a)
+                    .expect(EXPECT_LESS_OR_EQUAL)
+            }))
+            .run()
     }
 
     // 1<=a<=u128::MAX; expected is_zero=false.
@@ -301,7 +294,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [is_zero_128_false]
     #[simplex::fuzz]
     fn non_zero_operand(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(IsZero128, context, "u128 nonzero operand")
+        case_fuzz(IsZero128, context)
             .strategy(arb_non_zero_u128().prop_map(|value| {
                 FuzzCase::first_arg(value)
                     .second_arg(0)
@@ -315,7 +308,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [lt_128_less]
     #[simplex::fuzz]
     fn lt_strict(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Lt128, context, "u128 strict less than")
+        case_fuzz(Lt128, context)
             .strategy((0u128..u128::MAX).prop_flat_map(|a| {
                 (a + 1..=u128::MAX)
                     .prop_map(move |b| FuzzCase::first_arg(a).second_arg(b).expect(EXPECT_LESS))
@@ -328,7 +321,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [lt_128_eq]
     #[simplex::fuzz]
     fn lt_equal(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Lt128, context, "u128 less than equal operands")
+        case_fuzz(Lt128, context)
             .strategy(
                 arb_u128()
                     .prop_map(|a| FuzzCase::first_arg(a).second_arg(a).expect(EXPECT_NOT_LESS)),
@@ -341,7 +334,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [lt_128_bigger]
     #[simplex::fuzz]
     fn lt_greater(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Lt128, context, "u128 less than with greater first operand")
+        case_fuzz(Lt128, context)
             .strategy(arb_non_zero_u128().prop_flat_map(|a| {
                 (0u128..a)
                     .prop_map(move |b| FuzzCase::first_arg(a).second_arg(b).expect(EXPECT_NOT_LESS))
@@ -354,7 +347,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [le_128_less]
     #[simplex::fuzz]
     fn le_strict_less(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Le128, context, "u128 strict less than or equal")
+        case_fuzz(Le128, context)
             .strategy((0u128..u128::MAX).prop_flat_map(|a| {
                 (a + 1..=u128::MAX).prop_map(move |b| {
                     FuzzCase::first_arg(a)
@@ -370,7 +363,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [le_128_bigger]
     #[simplex::fuzz]
     fn le_strict_greater(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Le128, context, "u128 strict greater than")
+        case_fuzz(Le128, context)
             .strategy((1u128..=u128::MAX).prop_flat_map(|a| {
                 (0u128..a).prop_map(move |b| {
                     FuzzCase::first_arg(a)
@@ -386,7 +379,7 @@ mod comparison_tests_fuzz {
     // Represents tests: [is_zero_128_true]
     #[simplex::fuzz]
     fn is_zero_true(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(IsZero128, context, "u128 zero operand")
+        case_fuzz(IsZero128, context)
             .strategy(
                 simplex::fuzz::proptest::prelude::Just(0u128)
                     .prop_map(|a| FuzzCase::first_arg(a).second_arg(0).expect(EXPECT_ZERO)),

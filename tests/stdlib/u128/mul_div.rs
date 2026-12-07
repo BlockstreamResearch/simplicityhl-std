@@ -114,12 +114,28 @@ fn mul_div_128_div_by_zero(context: simplex::TestContext) -> anyhow::Result<()> 
 mod mul_div_tests_fuzz {
     use super::*;
 
-    use simplex::simplicityhl::{Arguments, WitnessValues};
-
     use simplex::fuzz::Expect;
     use simplex::fuzz::proptest::prelude::any;
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
     use simplex::{FuzzMode, TestContext};
+
+    use crate::common::case::DispatchCase;
+
+    struct MulDivCase(U128MulDivTestWitness);
+
+    impl DispatchCase for MulDivCase {
+        type Program = U128MulDivTestProgram;
+
+        const PROGRAM_NAME: &'static str = "u128::mul_div";
+
+        fn arguments() -> U128MulDivTestArguments {
+            U128MulDivTestArguments {}
+        }
+
+        fn into_witness(self) -> U128MulDivTestWitness {
+            self.0
+        }
+    }
 
     fn arb_u64() -> impl Strategy<Value = u64> {
         any::<u64>()
@@ -167,7 +183,7 @@ mod mul_div_tests_fuzz {
             self,
             witness: U128MulDivTestWitness,
             expect_failure: bool,
-        ) -> WitnessValues {
+        ) -> U128MulDivTestWitness {
             let case = Case { witness }.args(
                 self.first_numerator.expect("no first numerator in witness"),
                 self.second_numerator
@@ -181,7 +197,7 @@ mod mul_div_tests_fuzz {
                 case.expect(self.expected.expect("no expected result in witness"))
             };
 
-            case.witness.into()
+            case.witness
         }
     }
 
@@ -190,16 +206,14 @@ mod mul_div_tests_fuzz {
         context: TestContext<FuzzMode>,
         inputs: Option<BoxedStrategy<FuzzCase>>,
         expect: Expect,
-        test_name: &'static str,
     }
 
-    fn case_fuzz(context: TestContext<FuzzMode>, test_name: &'static str) -> FuzzCaseBuilder {
+    fn case_fuzz(context: TestContext<FuzzMode>) -> FuzzCaseBuilder {
         FuzzCaseBuilder {
             case: case(MulDiv),
             context,
             inputs: None,
             expect: Expect::Accept,
-            test_name,
         }
     }
 
@@ -219,22 +233,20 @@ mod mul_div_tests_fuzz {
             let inputs = self.inputs.expect("a fuzz strategy must be specified");
             let expect_failure = matches!(self.expect, Expect::Reject);
 
-            let strategy = inputs
-                .prop_map(move |case| {
-                    let arguments: Arguments = U128MulDivTestArguments {}.into();
-                    let witness = case.into_witness(witness.clone(), expect_failure);
+            let build = move |case: FuzzCase| {
+                MulDivCase(case.into_witness(witness.clone(), expect_failure))
+            };
 
-                    (arguments, witness)
-                })
-                .boxed();
-
-            crate::common::fuzz::run::<U128MulDivTestProgram>(
-                &self.context,
-                strategy,
-                self.test_name,
-                self.expect,
-                None,
-            );
+            match self.expect {
+                Expect::Reject => crate::common::fuzz::rejects(&self.context, inputs, build),
+                expect => crate::common::fuzz::check(
+                    &self.context,
+                    crate::common::fuzz::FuzzConfig::default(),
+                    inputs,
+                    build,
+                    move |_| expect,
+                ),
+            }
 
             Ok(())
         }
@@ -253,9 +265,7 @@ mod mul_div_tests_fuzz {
             })
         };
 
-        case_fuzz(context, "u128 mul div with fitting product")
-            .strategy(strategy)
-            .run()
+        case_fuzz(context).strategy(strategy).run()
     }
 
     // 2<=a<=MAX, b=MAX, a<=c<=MAX; the widened product overflows u128 but the quotient fits.
@@ -277,9 +287,7 @@ mod mul_div_tests_fuzz {
             })
         };
 
-        case_fuzz(context, "u128 mul div with intermediate overflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(context).strategy(strategy).run()
     }
 
     // 2<=a<=MAX, b=MAX, 1<=c<a; the quotient exceeds MAX and must fail.
@@ -293,7 +301,7 @@ mod mul_div_tests_fuzz {
             })
         };
 
-        case_fuzz(context, "u128 mul div result overflow")
+        case_fuzz(context)
             .strategy(strategy)
             .expect(Expect::Reject)
             .run()
@@ -309,7 +317,7 @@ mod mul_div_tests_fuzz {
                 .prop_map(|(a, b)| FuzzCase::from_numerator(a).mul(b).div(0))
         };
 
-        case_fuzz(context, "u128 mul div by zero")
+        case_fuzz(context)
             .strategy(strategy)
             .expect(Expect::Reject)
             .run()

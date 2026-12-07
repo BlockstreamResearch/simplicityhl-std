@@ -219,12 +219,28 @@ fn safe_u128_to_u64_overflow(context: simplex::TestContext) -> anyhow::Result<()
 mod convert_tests_fuzz {
     use super::*;
 
-    use simplex::simplicityhl::{Arguments, WitnessValues};
-
     use simplex::fuzz::Expect;
     use simplex::fuzz::proptest::prelude::any;
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
     use simplex::{FuzzMode, TestContext};
+
+    use crate::common::case::DispatchCase;
+
+    struct ConvertCase(U128ConvertTestWitness);
+
+    impl DispatchCase for ConvertCase {
+        type Program = U128ConvertTestProgram;
+
+        const PROGRAM_NAME: &'static str = "u128::convert";
+
+        fn arguments() -> U128ConvertTestArguments {
+            U128ConvertTestArguments {}
+        }
+
+        fn into_witness(self) -> U128ConvertTestWitness {
+            self.0
+        }
+    }
 
     fn arb_bool() -> impl Strategy<Value = bool> {
         any::<bool>()
@@ -278,20 +294,14 @@ mod convert_tests_fuzz {
         context: TestContext<FuzzMode>,
         inputs: Option<BoxedStrategy<ConvertInputs>>,
         expect: Expect,
-        name: &'static str,
     }
 
-    fn case_fuzz(
-        function: FunctionToTest,
-        context: TestContext<FuzzMode>,
-        name: &'static str,
-    ) -> FuzzCaseBuilder {
+    fn case_fuzz(function: FunctionToTest, context: TestContext<FuzzMode>) -> FuzzCaseBuilder {
         FuzzCaseBuilder {
             case: case(function),
             context,
             inputs: None,
             expect: Expect::Accept,
-            name,
         }
     }
 
@@ -308,29 +318,29 @@ mod convert_tests_fuzz {
 
         fn run(self) -> anyhow::Result<()> {
             let witness = self.case.witness;
-
-            let strategy = self
-                .inputs
-                .expect("a fuzz strategy must be specified")
-                .prop_map(move |a| {
-                    let arguments: Arguments = U128ConvertTestArguments {}.into();
-                    let witness: WitnessValues = Case {
+            let inputs = self.inputs.expect("a fuzz strategy must be specified");
+            let build = move |a: ConvertInputs| {
+                ConvertCase(
+                    Case {
                         witness: witness.clone(),
                     }
                     .arg(a)
                     .expect(U256::from(a).to_big_endian())
-                    .witness
-                    .into();
-                    (arguments, witness)
-                });
+                    .witness,
+                )
+            };
 
-            crate::common::fuzz::run::<U128ConvertTestProgram>(
-                &self.context,
-                strategy,
-                self.name,
-                self.expect,
-                None,
-            );
+            match self.expect {
+                Expect::Reject => crate::common::fuzz::rejects(&self.context, inputs, build),
+                expect => crate::common::fuzz::check(
+                    &self.context,
+                    crate::common::fuzz::FuzzConfig::default(),
+                    inputs,
+                    build,
+                    move |_| expect,
+                ),
+            }
+
             Ok(())
         }
     }
@@ -340,9 +350,7 @@ mod convert_tests_fuzz {
     // Represents tests: [u128_to_u256]
     #[simplex::fuzz]
     fn u128_to_u256(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(U128ToU256, context, "u128 to u256")
-            .strategy(arb_u128())
-            .run()
+        case_fuzz(U128ToU256, context).strategy(arb_u128()).run()
     }
 
     // Custom full-width u128 input; checks every split component in the original order.
@@ -350,7 +358,7 @@ mod convert_tests_fuzz {
     // Represents tests: [split_u128_into_u8]
     #[simplex::fuzz]
     fn split_u128_into_u8(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SplitU128IntoU8, context, "split u128 into u8")
+        case_fuzz(SplitU128IntoU8, context)
             .strategy(arb_u128())
             .run()
     }
@@ -360,7 +368,7 @@ mod convert_tests_fuzz {
     // Represents tests: [split_u128_into_u16]
     #[simplex::fuzz]
     fn split_u128_into_u16(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SplitU128IntoU16, context, "split u128 into u16")
+        case_fuzz(SplitU128IntoU16, context)
             .strategy(arb_u128())
             .run()
     }
@@ -370,7 +378,7 @@ mod convert_tests_fuzz {
     // Represents tests: [split_u128_into_u32]
     #[simplex::fuzz]
     fn split_u128_into_u32(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SplitU128IntoU32, context, "split u128 into u32")
+        case_fuzz(SplitU128IntoU32, context)
             .strategy(arb_u128())
             .run()
     }
@@ -380,7 +388,7 @@ mod convert_tests_fuzz {
     // Represents tests: [split_u128_into_u64]
     #[simplex::fuzz]
     fn split_u128_into_u64(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SplitU128IntoU64, context, "split u128 into u64")
+        case_fuzz(SplitU128IntoU64, context)
             .strategy(arb_u128())
             .run()
     }
@@ -390,7 +398,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u1]
     #[simplex::fuzz]
     fn safe_u128_to_u1(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU1, context, "safe u128 to u1")
+        case_fuzz(SafeU128ToU1, context)
             .strategy(arb_bool_u128())
             .run()
     }
@@ -400,7 +408,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u1_overflow]
     #[simplex::fuzz]
     fn safe_u128_to_u1_overflow(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU1, context, "safe u128 to u1 overflow")
+        case_fuzz(SafeU128ToU1, context)
             .strategy(2u128..=u128::MAX)
             .expect(Expect::Reject)
             .run()
@@ -411,7 +419,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u8]
     #[simplex::fuzz]
     fn safe_u128_to_u8(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU8, context, "safe u128 to u8")
+        case_fuzz(SafeU128ToU8, context)
             .strategy(arb_u8_u128())
             .run()
     }
@@ -421,7 +429,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u8_overflow]
     #[simplex::fuzz]
     fn safe_u128_to_u8_overflow(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU8, context, "safe u128 to u8 overflow")
+        case_fuzz(SafeU128ToU8, context)
             .strategy((u128::from(u8::MAX) + 1)..=u128::MAX)
             .expect(Expect::Reject)
             .run()
@@ -432,7 +440,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u16]
     #[simplex::fuzz]
     fn safe_u128_to_u16(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU16, context, "safe u128 to u16")
+        case_fuzz(SafeU128ToU16, context)
             .strategy(arb_u16_u128())
             .run()
     }
@@ -442,7 +450,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u16_overflow]
     #[simplex::fuzz]
     fn safe_u128_to_u16_overflow(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU16, context, "safe u128 to u16 overflow")
+        case_fuzz(SafeU128ToU16, context)
             .strategy((u128::from(u16::MAX) + 1)..=u128::MAX)
             .expect(Expect::Reject)
             .run()
@@ -453,7 +461,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u32]
     #[simplex::fuzz]
     fn safe_u128_to_u32(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU32, context, "safe u128 to u32")
+        case_fuzz(SafeU128ToU32, context)
             .strategy(arb_u32_u128())
             .run()
     }
@@ -463,7 +471,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u32_overflow]
     #[simplex::fuzz]
     fn safe_u128_to_u32_overflow(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU32, context, "safe u128 to u32 overflow")
+        case_fuzz(SafeU128ToU32, context)
             .strategy((u128::from(u32::MAX) + 1)..=u128::MAX)
             .expect(Expect::Reject)
             .run()
@@ -474,7 +482,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u64]
     #[simplex::fuzz]
     fn safe_u128_to_u64(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU64, context, "safe u128 to u64")
+        case_fuzz(SafeU128ToU64, context)
             .strategy(arb_u64_u128())
             .run()
     }
@@ -484,7 +492,7 @@ mod convert_tests_fuzz {
     // Represents tests: [safe_u128_to_u64_overflow]
     #[simplex::fuzz]
     fn safe_u128_to_u64_overflow(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(SafeU128ToU64, context, "safe u128 to u64 overflow")
+        case_fuzz(SafeU128ToU64, context)
             .strategy((u128::from(u64::MAX) + 1)..=u128::MAX)
             .expect(Expect::Reject)
             .run()

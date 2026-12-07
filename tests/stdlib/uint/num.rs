@@ -1,6 +1,8 @@
 use std::fmt::Debug;
 use std::ops::{BitAnd, BitXor, Shl, Shr};
 
+use primitive_types::U256;
+
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
@@ -75,6 +77,7 @@ pub const fn bits_of(name: &str) -> u32 {
         b"u16" => 16,
         b"u32" => 32,
         b"u64" => 64,
+        b"u128" => 128,
         _ => panic!("not a SimplicityHL unsigned type"),
     }
 }
@@ -167,3 +170,77 @@ macro_rules! impl_uint {
 }
 
 impl_uint!(u8 => u16, u16 => u32, u32 => u64, u64 => u128);
+
+mod u128_impl {
+    use super::*;
+
+    impl TestUint for u128 {
+        type Program = simplicityhl_std::artifacts::tests::u128::math::api::ApiProgram;
+        type Witness = simplicityhl_std::artifacts::tests::u128::math::api::derived_api::ApiWitness;
+
+        const ZERO: u128 = 0;
+        const ONE: u128 = 1;
+        const MAX: u128 = u128::MAX;
+        const HALF_MAX: u128 = u128::MAX / 2;
+        const MUL_BOUND: u128 = 1 << (u128::BITS / 2);
+        const BITS: u32 = u128::BITS;
+
+        fn program() -> Self::Program {
+            Self::Program::new(
+                &simplicityhl_std::artifacts::tests::u128::math::api::derived_api::ApiArguments {},
+            )
+        }
+
+        fn witness(op: u8, a: u128, b: u128, expected: Option<u128>) -> Self::Witness {
+            Self::Witness {
+                function_index: op,
+                first_arg: a,
+                second_arg: b,
+                expected,
+            }
+        }
+    }
+
+    impl UintFuzz for u128 {
+        fn arb_any() -> BoxedStrategy<Self> {
+            simplex::fuzz::proptest::prelude::any::<u128>().boxed()
+        }
+
+        fn arb_range(low: Self, high: Self) -> BoxedStrategy<Self> {
+            assert!(low <= high, "empty range {low}..={high}");
+
+            (low..=high).boxed()
+        }
+
+        fn checked(op: Arith, a: Self, b: Self) -> Option<Self> {
+            match op {
+                Arith::Add => a.checked_add(b),
+                Arith::Sub => a.checked_sub(b),
+                Arith::Mul => a.checked_mul(b),
+                Arith::Div => a.checked_div(b),
+            }
+        }
+
+        fn unguarded(op: Arith, a: Self, b: Self) -> Self {
+            match op {
+                Arith::Add => a.wrapping_add(b),
+                Arith::Sub => a.wrapping_sub(b),
+                Arith::Mul => a.wrapping_mul(b),
+                Arith::Div => a.checked_div(b).unwrap_or(0),
+            }
+        }
+
+        fn mul_wide(self, rhs: Self) -> (Self, Self) {
+            split_u256(U256::from(self) * U256::from(rhs))
+        }
+
+        fn mul_div_wide(self, rhs: Self, divisor: Self) -> (Self, Self) {
+            split_u256(U256::from(self) * U256::from(rhs) / U256::from(divisor))
+        }
+    }
+
+    /// `value` as `(high, low)` u128 halves.
+    fn split_u256(value: U256) -> (u128, u128) {
+        ((value >> 128).low_u128(), value.low_u128())
+    }
+}

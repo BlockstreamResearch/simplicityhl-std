@@ -640,17 +640,53 @@ fn div_mod_128_div_by_zero(context: simplex::TestContext) -> anyhow::Result<()> 
 mod primitives_tests_fuzz {
     use super::*;
 
-    use simplex::simplicityhl::{Arguments, WitnessValues};
-
     use simplex::fuzz::Expect;
     use simplex::fuzz::proptest::prelude::{Just, any};
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
     use simplex::{FuzzMode, TestContext};
 
+    use crate::common::case::DispatchCase;
     use crate::common::fuzz;
-    use crate::common::uint_fuzz::{
-        run_uint_fuzz, safe_div_by_zero_strategy, safe_div_fitting_strategy,
-    };
+    use crate::common::uint::{CommonOp, TestUint};
+
+    /// A primitives witness, run by the [`fuzz`] helpers.
+    struct PrimitivesCase(U128BasicMathTestWitness);
+
+    impl DispatchCase for PrimitivesCase {
+        type Program = U128BasicMathTestProgram;
+
+        const PROGRAM_NAME: &'static str = "u128::math::primitives";
+
+        fn arguments() -> U128BasicMathTestArguments {
+            U128BasicMathTestArguments {}
+        }
+
+        fn into_witness(self) -> U128BasicMathTestWitness {
+            self.0
+        }
+    }
+
+    /// A witness of the u128 `math::api` program, for its `div` operation.
+    struct ApiCase(<u128 as TestUint>::Witness);
+
+    impl DispatchCase for ApiCase {
+        type Program = <u128 as TestUint>::Program;
+
+        const PROGRAM_NAME: &'static str = "u128::math::api";
+
+        fn arguments()
+        -> simplicityhl_std::artifacts::tests::u128::math::api::derived_api::ApiArguments {
+            simplicityhl_std::artifacts::tests::u128::math::api::derived_api::ApiArguments {}
+        }
+
+        fn into_witness(self) -> <u128 as TestUint>::Witness {
+            self.0
+        }
+    }
+
+    fn div_case(a: u128, b: u128, expected: u128) -> ApiCase {
+        ApiCase(u128::witness(CommonOp::Div as u8, a, b, Some(expected)))
+    }
 
     fn arb_u64() -> impl Strategy<Value = u64> {
         any::<u64>()
@@ -723,7 +759,7 @@ mod primitives_tests_fuzz {
             mut self,
             witness: U128BasicMathTestWitness,
             expect_failure: bool,
-        ) -> WitnessValues {
+        ) -> U128BasicMathTestWitness {
             if expect_failure {
                 self.expected = Some(0);
                 self.second_expected = 0;
@@ -738,7 +774,6 @@ mod primitives_tests_fuzz {
                 .flag(self.expected_bool)
                 .second(self.second_expected)
                 .witness
-                .into()
         }
     }
 
@@ -754,20 +789,14 @@ mod primitives_tests_fuzz {
         context: TestContext<FuzzMode>,
         inputs: Option<BoxedStrategy<FuzzCase>>,
         expect: Expect,
-        name: &'static str,
     }
 
-    fn case_fuzz(
-        function: FunctionToTest,
-        context: TestContext<FuzzMode>,
-        name: &'static str,
-    ) -> CaseFuzz {
+    fn case_fuzz(function: FunctionToTest, context: TestContext<FuzzMode>) -> CaseFuzz {
         CaseFuzz {
             case: case(function),
             context,
             inputs: None,
             expect: Expect::Accept,
-            name,
         }
     }
 
@@ -787,22 +816,21 @@ mod primitives_tests_fuzz {
             let inputs = self.inputs.expect("a fuzz strategy must be specified");
             let expect_failure = self.expect == Expect::Reject;
 
-            let strategy = inputs
-                .prop_map(move |fuzz_case| {
-                    let arguments: Arguments = U128BasicMathTestArguments {}.into();
-                    let witness = fuzz_case.into_witness(witness.clone(), expect_failure);
+            let build = move |fuzz_case: FuzzCase| {
+                PrimitivesCase(fuzz_case.into_witness(witness.clone(), expect_failure))
+            };
 
-                    (arguments, witness)
-                })
-                .boxed();
+            match self.expect {
+                Expect::Reject => fuzz::rejects(&self.context, inputs, build),
+                expect => fuzz::check(
+                    &self.context,
+                    fuzz::FuzzConfig::default(),
+                    inputs,
+                    build,
+                    move |_| expect,
+                ),
+            }
 
-            fuzz::run::<U128BasicMathTestProgram>(
-                &self.context,
-                strategy,
-                self.name,
-                self.expect,
-                None,
-            );
             Ok(())
         }
     }
@@ -823,9 +851,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Add128Carry, context, "add")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Add128Carry, context).strategy(strategy).run()
     }
 
     // a is u128 and b is u64; checks the wrapped sum and output carry for either outcome.
@@ -845,9 +871,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Add128_64Carry, context, "add_128_64")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Add128_64Carry, context).strategy(strategy).run()
     }
 
     // Full-width a and b; carry_in=0; checks a+b and its output carry, including overflow.
@@ -867,9 +891,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullAdd128, context, "full_add_no_carry")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullAdd128, context).strategy(strategy).run()
     }
 
     // Full-width a and b; carry_in=1; checks wrapped a+b+1 and both carry steps.
@@ -890,9 +912,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullAdd128, context, "full_add_with_carry")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullAdd128, context).strategy(strategy).run()
     }
 
     // Full-width a and b; checks wrapped a-b and its output borrow for either outcome.
@@ -911,9 +931,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Sub128Borrow, context, "sub")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Sub128Borrow, context).strategy(strategy).run()
     }
 
     // a=b across the full width; expected result=0 and output borrow=false.
@@ -924,9 +942,7 @@ mod primitives_tests_fuzz {
         let strategy =
             { arb_u128().prop_map(|a| FuzzCase::first_argument(a).second_argument(a).expect(0)) };
 
-        case_fuzz(Sub128Borrow, context, "sub_equal")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Sub128Borrow, context).strategy(strategy).run()
     }
 
     // a and b share the low u64 word; high words vary independently.
@@ -946,9 +962,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Sub128Borrow, context, "sub_equal_low_words")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Sub128Borrow, context).strategy(strategy).run()
     }
 
     // a_low=u64::MAX and b_low=0; high words vary independently.
@@ -969,9 +983,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Sub128Borrow, context, "sub_max_low_word")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Sub128Borrow, context).strategy(strategy).run()
     }
 
     // Full-width a and b; borrow_in=0; checks a-b and its output borrow, including underflow.
@@ -991,9 +1003,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullSub128, context, "full_sub_no_borrow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullSub128, context).strategy(strategy).run()
     }
 
     // Full-width a and b; borrow_in=1; checks wrapped a-b-1 and both borrow steps.
@@ -1014,9 +1024,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullSub128, context, "full_sub_with_borrow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullSub128, context).strategy(strategy).run()
     }
 
     // Full-width u128 operands; checks both product halves, including the high half.
@@ -1035,9 +1043,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Mul128Wide, context, "mul")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Mul128Wide, context).strategy(strategy).run()
     }
 
     // a is u128 and b is u64; checks both halves of the widened product.
@@ -1057,9 +1063,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Mul128_64Wide, context, "mul_128_64")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Mul128_64Wide, context).strategy(strategy).run()
     }
 
     // 1<=b<2^63; selects the low word; expected normalizer=ceil(2^63/b).
@@ -1075,7 +1079,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(CalculateNormalizerBase64, context, "normalizer_u64_small")
+        case_fuzz(CalculateNormalizerBase64, context)
             .strategy(strategy)
             .run()
     }
@@ -1090,7 +1094,7 @@ mod primitives_tests_fuzz {
                 .prop_map(|b| FuzzCase::first_argument(0).second_argument(b).expect(1))
         };
 
-        case_fuzz(CalculateNormalizerBase64, context, "normalizer_u64_large")
+        case_fuzz(CalculateNormalizerBase64, context)
             .strategy(strategy)
             .run()
     }
@@ -1109,7 +1113,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(CalculateNormalizerBase64, context, "normalizer_u128")
+        case_fuzz(CalculateNormalizerBase64, context)
             .strategy(strategy)
             .run()
     }
@@ -1124,14 +1128,10 @@ mod primitives_tests_fuzz {
                 .prop_map(|b| FuzzCase::first_argument(0).second_argument(b).expect(0))
         };
 
-        case_fuzz(
-            CalculateNormalizerBase64,
-            context,
-            "normalizer_u64_wrong_width",
-        )
-        .strategy(strategy)
-        .expect(Expect::Reject)
-        .run()
+        case_fuzz(CalculateNormalizerBase64, context)
+            .strategy(strategy)
+            .expect(Expect::Reject)
+            .run()
     }
 
     // 1<=b<=u64::MAX with the high-word selector; expects an assertion failure.
@@ -1148,14 +1148,10 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(
-            CalculateNormalizerBase64,
-            context,
-            "normalizer_u128_wrong_width",
-        )
-        .strategy(strategy)
-        .expect(Expect::Reject)
-        .run()
+        case_fuzz(CalculateNormalizerBase64, context)
+            .strategy(strategy)
+            .expect(Expect::Reject)
+            .run()
     }
 
     // b=0 is fixed with Just; expects an assertion failure.
@@ -1165,7 +1161,7 @@ mod primitives_tests_fuzz {
     fn normalizer_zero(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
         let strategy = { Just(FuzzCase::first_argument(0).second_argument(0).expect(0)) };
 
-        case_fuzz(CalculateNormalizerBase64, context, "normalizer_zero")
+        case_fuzz(CalculateNormalizerBase64, context)
             .strategy(strategy)
             .expect(Expect::Reject)
             .run()
@@ -1192,7 +1188,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(EstimateQuotientDigitBase64, context, "quotient_digit")
+        case_fuzz(EstimateQuotientDigitBase64, context)
             .strategy(strategy)
             .run()
     }
@@ -1218,14 +1214,10 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(
-            EstimateQuotientDigitBase64,
-            context,
-            "quotient_digit_too_large",
-        )
-        .strategy(strategy)
-        .expect(Expect::Reject)
-        .run()
+        case_fuzz(EstimateQuotientDigitBase64, context)
+            .strategy(strategy)
+            .expect(Expect::Reject)
+            .run()
     }
 
     // a is full-width u128; 1<=b<=u64::MAX; checks quotient and remainder.
@@ -1238,9 +1230,7 @@ mod primitives_tests_fuzz {
                 .prop_map(|(a, b)| div_mod_case(a, b))
         };
 
-        case_fuzz(DivMod128_64, context, "div_mod_128_64")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128_64, context).strategy(strategy).run()
     }
 
     // a is full-width u128 and b=0; expects an assertion failure.
@@ -1251,7 +1241,7 @@ mod primitives_tests_fuzz {
         let strategy =
             { arb_u128().prop_map(|a| FuzzCase::first_argument(a).second_argument(0).expect(0)) };
 
-        case_fuzz(DivMod128_64, context, "div_mod_128_64_zero")
+        case_fuzz(DivMod128_64, context)
             .strategy(strategy)
             .expect(Expect::Reject)
             .run()
@@ -1264,9 +1254,7 @@ mod primitives_tests_fuzz {
     fn div_mod_128(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
         let strategy = { (arb_u128(), arb_non_zero_u128()).prop_map(|(a, b)| div_mod_case(a, b)) };
 
-        case_fuzz(DivMod128, context, "div_mod_128")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // 0<=a<u128::MAX and a<b<=u128::MAX; expects q=0 and r=a.
@@ -1279,9 +1267,7 @@ mod primitives_tests_fuzz {
                 .prop_flat_map(|a| (a + 1..=u128::MAX).prop_map(move |b| div_mod_case(a, b)))
         };
 
-        case_fuzz(DivMod128, context, "div_mod_a_less_than_b")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a=b>0; expects q=1 and r=0.
@@ -1291,9 +1277,7 @@ mod primitives_tests_fuzz {
     fn div_mod_equal(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
         let strategy = { arb_non_zero_u128().prop_map(|value| div_mod_case(value, value)) };
 
-        case_fuzz(DivMod128, context, "div_mod_equal")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a_high=b_high>0; low words are independent, covering q=0 or q=1.
@@ -1310,9 +1294,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_same_high_words")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // Additional API division property; a is u128 and b>0; checks floor(a/b).
@@ -1320,7 +1302,11 @@ mod primitives_tests_fuzz {
     // Represents tests: [api::div_fitting]
     #[simplex::fuzz]
     fn div(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        run_uint_fuzz::<u128>(context, safe_div_fitting_strategy::<u128>(), Expect::Accept)
+        let inputs = (any::<u128>(), any::<u128>().prop_map(|b| b.max(1)));
+
+        fuzz::accepts(&context, inputs, |(a, b)| div_case(a, b, a / b));
+
+        Ok(())
     }
 
     // Uses API div_128, which calls div_mod_128 indirectly; a is u128, b=0, and assertion failure
@@ -1329,7 +1315,11 @@ mod primitives_tests_fuzz {
     // Represents tests: [div_mod_128_div_by_zero]
     #[simplex::fuzz]
     fn div_by_zero(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        run_uint_fuzz::<u128>(context, safe_div_by_zero_strategy::<u128>(), Expect::Reject)
+        // `Some(0)` is what `jet::divide_128(a, 0)` would give, so only the zero-divisor guard
+        // can reject.
+        fuzz::rejects(&context, any::<u128>(), |a| div_case(a, 0, 0));
+
+        Ok(())
     }
 
     // Explicit edge families complement the unrestricted arithmetic properties.
@@ -1347,9 +1337,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Add128Carry, context, "add_overflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Add128Carry, context).strategy(strategy).run()
     }
 
     // a=u128::MAX and 1<=b<=u64::MAX; result=b-1 and output carry=true.
@@ -1366,9 +1354,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Add128_64Carry, context, "add_128_64_overflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Add128_64Carry, context).strategy(strategy).run()
     }
 
     // a=u128::MAX, b>0, carry_in=1; wrapped result=b and output carry=true.
@@ -1386,9 +1372,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullAdd128, context, "full_add_overflow_with_carry")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullAdd128, context).strategy(strategy).run()
     }
 
     // 0<=a<u128::MAX and b=u128::MAX; wrapped result=a+1 and output borrow=true.
@@ -1405,9 +1389,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(Sub128Borrow, context, "sub_overflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Sub128Borrow, context).strategy(strategy).run()
     }
 
     // 0<=a<u128::MAX, b=u128::MAX, borrow_in=1; result=a and output borrow=true.
@@ -1425,9 +1407,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(FullSub128, context, "full_sub_overflow_with_borrow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullSub128, context).strategy(strategy).run()
     }
 
     // a=u128::MAX, b=0, carry_in=1; only the input carry causes result=0 and carry_out=true.
@@ -1445,9 +1425,7 @@ mod primitives_tests_fuzz {
                 .expect_bool(EXPECT_CARRY)
         });
 
-        case_fuzz(FullAdd128, context, "full_add_carry_in_causes_overflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullAdd128, context).strategy(strategy).run()
     }
 
     // a=b across the full width, borrow_in=1; result=u128::MAX and borrow_out=true.
@@ -1465,9 +1443,7 @@ mod primitives_tests_fuzz {
                 .expect_bool(EXPECT_BORROW)
         });
 
-        case_fuzz(FullSub128, context, "full_sub_borrow_in_causes_underflow")
-            .strategy(strategy)
-            .run()
+        case_fuzz(FullSub128, context).strategy(strategy).run()
     }
 
     // 1<=b<=a<=u64::MAX; checks the small-operands branch of div_mod_128.
@@ -1481,9 +1457,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_128_div_64")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a_high=b_high>0 and a_low>=b_low; expects q=1 and the exact remainder.
@@ -1502,9 +1476,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_quotient_one")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a>u64::MAX and 1<=b<=u64::MAX; checks the small-divisor branch.
@@ -1517,9 +1489,7 @@ mod primitives_tests_fuzz {
                 .prop_map(|(b, a)| div_mod_case(a, u128::from(b)))
         };
 
-        case_fuzz(DivMod128, context, "div_mod_b_is_u64")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a_high>b_high>0 and both low words are nonzero; checks the wide-divisor branch.
@@ -1543,9 +1513,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_b_is_u128")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a_high=b_high>0, a_low=u64::MAX, b_low=0; expects q=1 and r=u64::MAX.
@@ -1561,9 +1529,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_equal_high_words_max_low_diff")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a_high=b_high>0, a_low=0, b_low=u64::MAX; expects q=0 and r=a.
@@ -1579,9 +1545,7 @@ mod primitives_tests_fuzz {
             })
         };
 
-        case_fuzz(DivMod128, context, "div_mod_equal_high_words_less")
-            .strategy(strategy)
-            .run()
+        case_fuzz(DivMod128, context).strategy(strategy).run()
     }
 
     // a=u128::MAX and b=0; expected result=u128::MAX and output borrow=false.
@@ -1589,7 +1553,7 @@ mod primitives_tests_fuzz {
     // Represents tests: [sub_128_borrow_diff_is_u128_max]
     #[simplex::fuzz]
     fn sub_diff_is_u128_max(context: TestContext<FuzzMode>) -> anyhow::Result<()> {
-        case_fuzz(Sub128Borrow, context, "u128 subtraction maximum difference")
+        case_fuzz(Sub128Borrow, context)
             .strategy(Just(u128::MAX).prop_map(|a| {
                 FuzzCase::first_argument(a)
                     .second_argument(0)

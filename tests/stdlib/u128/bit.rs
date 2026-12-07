@@ -170,14 +170,27 @@ fn right_shift_128_out_of_range(context: simplex::TestContext) -> anyhow::Result
 mod bit_tests_fuzz {
     use super::*;
 
-    use simplex::simplicityhl::{Arguments, WitnessValues};
-
-    use simplex::fuzz::Expect;
     use simplex::fuzz::proptest::prelude::any;
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
     use simplex::{FuzzMode, TestContext};
 
-    use crate::common::fuzz;
+    use crate::common::case::DispatchCase;
+
+    struct BitCase(U128TestBitsWitness);
+
+    impl DispatchCase for BitCase {
+        type Program = U128TestBitsProgram;
+
+        const PROGRAM_NAME: &'static str = "u128::bit";
+
+        fn arguments() -> U128TestBitsArguments {
+            U128TestBitsArguments {}
+        }
+
+        fn into_witness(self) -> U128TestBitsWitness {
+            self.0
+        }
+    }
 
     fn arb_u8() -> impl Strategy<Value = u8> {
         any::<u8>()
@@ -225,7 +238,7 @@ mod bit_tests_fuzz {
             self
         }
 
-        fn into_witness(self, witness: U128TestBitsWitness) -> WitnessValues {
+        fn into_witness(self, witness: U128TestBitsWitness) -> U128TestBitsWitness {
             Case { witness }
                 .args(
                     self.first_arg.expect("no first_arg in witness"),
@@ -234,7 +247,6 @@ mod bit_tests_fuzz {
                 .expect(self.expected.expect("no expected in witness"))
                 .flag(self.expected_bool.expect("no expected_bool in witness"))
                 .witness
-                .into()
         }
     }
 
@@ -242,19 +254,13 @@ mod bit_tests_fuzz {
         case: Case,
         context: TestContext<FuzzMode>,
         inputs: Option<BoxedStrategy<FuzzCase>>,
-        name: &'static str,
     }
 
-    fn case_fuzz(
-        function: FunctionToTest,
-        context: TestContext<FuzzMode>,
-        name: &'static str,
-    ) -> FuzzCaseBuilder {
+    fn case_fuzz(function: FunctionToTest, context: TestContext<FuzzMode>) -> FuzzCaseBuilder {
         FuzzCaseBuilder {
             case: case(function),
             context,
             inputs: None,
-            name,
         }
     }
 
@@ -266,24 +272,11 @@ mod bit_tests_fuzz {
 
         fn run(self) -> anyhow::Result<()> {
             let witness = self.case.witness;
+            let inputs = self.inputs.expect("a fuzz strategy must be specified");
+            let build = move |case: FuzzCase| BitCase(case.into_witness(witness.clone()));
 
-            let strategy = self
-                .inputs
-                .expect("a fuzz strategy must be specified")
-                .prop_map(move |case| {
-                    let arguments: Arguments = U128TestBitsArguments {}.into();
-                    let witness = case.into_witness(witness.clone());
+            crate::common::fuzz::accepts(&self.context, inputs, build);
 
-                    (arguments, witness)
-                });
-
-            fuzz::run::<U128TestBitsProgram>(
-                &self.context,
-                strategy,
-                self.name,
-                Expect::Accept,
-                None,
-            );
             Ok(())
         }
     }
@@ -302,9 +295,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(And128, context, "u128 bitwise and")
-            .strategy(strategy)
-            .run()
+        case_fuzz(And128, context).strategy(strategy).run()
     }
 
     // Both operands are full-width u128; compares against the independent host bitwise result.
@@ -321,9 +312,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(Or128, context, "u128 bitwise or")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Or128, context).strategy(strategy).run()
     }
 
     // Both operands are full-width u128; compares the equality flag, with dedicated equal/different
@@ -341,9 +330,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(Eq128, context, "u128 equality")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Eq128, context).strategy(strategy).run()
     }
 
     // a=b across the full width; expected equality=true.
@@ -360,9 +347,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(Eq128, context, "u128 equality with equal operands")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Eq128, context).strategy(strategy).run()
     }
 
     // b=a.wrapping_add(1); operands are guaranteed different, including wraparound at MAX.
@@ -379,9 +364,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(Eq128, context, "u128 inequality")
-            .strategy(strategy)
-            .run()
+        case_fuzz(Eq128, context).strategy(strategy).run()
     }
 
     // 0<=shift<=255; shifts below 128 use the host result and larger shifts expect zero.
@@ -400,9 +383,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(LeftShift128, context, "u128 left shift")
-            .strategy(strategy)
-            .run()
+        case_fuzz(LeftShift128, context).strategy(strategy).run()
     }
 
     // 0<=shift<=255; shifts below 128 use the host result and larger shifts expect zero.
@@ -421,9 +402,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(RightShift128, context, "u128 right shift")
-            .strategy(strategy)
-            .run()
+        case_fuzz(RightShift128, context).strategy(strategy).run()
     }
 
     // shift=0 and value is full-width u128; expected result=value.
@@ -440,9 +419,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(LeftShift128, context, "u128 left shift by zero")
-            .strategy(strategy)
-            .run()
+        case_fuzz(LeftShift128, context).strategy(strategy).run()
     }
 
     // shift=0 and value is full-width u128; expected result=value.
@@ -459,9 +436,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(RightShift128, context, "u128 right shift by zero")
-            .strategy(strategy)
-            .run()
+        case_fuzz(RightShift128, context).strategy(strategy).run()
     }
 
     // 128<=shift<=255 and value is full-width u128; expected result=0.
@@ -478,9 +453,7 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(LeftShift128, context, "u128 left shift out of range")
-            .strategy(strategy)
-            .run()
+        case_fuzz(LeftShift128, context).strategy(strategy).run()
     }
 
     // 128<=shift<=255 and value is full-width u128; expected result=0.
@@ -497,8 +470,6 @@ mod bit_tests_fuzz {
             })
         };
 
-        case_fuzz(RightShift128, context, "u128 right shift out of range")
-            .strategy(strategy)
-            .run()
+        case_fuzz(RightShift128, context).strategy(strategy).run()
     }
 }
