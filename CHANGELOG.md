@@ -11,6 +11,7 @@
 - Fuzz tests for `u1`, `u2`, `u4`, `u8`, `u16`, `u32` and `u64` math, `mul_div`, conversion and bit functions.
 - `enforce_relative_distance` and `enforce_relative_duration`, replacements for the deprecated `jet::check_lock_distance` and `jet::check_lock_duration`.
 - Functions for retrieving issuance and reissuance information.
+- Fuzz tests for `u128` math, arithmetic primitives, `mul_div`, conversion, comparison and bit functions.
 
 ### Changed
 - Bumped Simplex to 0.2.0.
@@ -18,6 +19,7 @@
 - `secp256k1` unit tests run without a node, on fixed values.
 - Asserts, binary and `OP_RETURN` unit tests run without a node, on fixed values.
 - `u1`–`u64` math, `mul_div`, conversion and bit unit tests run without a node, on fixed values.
+- `u128` unit tests run without a node, on fixed values.
 
 ## [0.2.0]
 
