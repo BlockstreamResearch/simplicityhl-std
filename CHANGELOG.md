@@ -8,7 +8,7 @@
 - Functions for asserting script hashes.
 - Fuzz tests for `secp256k1` operations.
 - Fuzz tests for asserts and `OP_RETURN` functions.
-- Fuzz tests for `u1`, `u2`, `u4`, `u8`, `u16`, `u32` and `u64` math, `mul_div`, conversion and bit functions.
+- Fuzz tests for `u1`–`u128` math, `mul_div`, conversion and bit functions, and for `u128` comparison and arithmetic primitives.
 - `enforce_relative_distance` and `enforce_relative_duration`, replacements for the deprecated `jet::check_lock_distance` and `jet::check_lock_duration`.
 - Functions for retrieving issuance and reissuance information.
 
@@ -17,7 +17,7 @@
 - Aligned existing testing API with changes in Simplex.
 - `secp256k1` unit tests run without a node, on fixed values.
 - Asserts, binary and `OP_RETURN` unit tests run without a node, on fixed values.
-- `u1`–`u64` math, `mul_div`, conversion and bit unit tests run without a node, on fixed values.
+- `u1`–`u128` unit tests run without a node, on fixed values.
 
 ## [0.2.0]
 

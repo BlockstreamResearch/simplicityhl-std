@@ -68,7 +68,7 @@ pub fn checked_div_boundaries<C: MathCase<Uint = T>, T: UintFuzz>() {
 
 pub fn div_boundaries<C: MathCase<Uint = T>, T: UintFuzz>() {
     C::new(Div, T::MAX, T::MAX, Some(T::ONE)).accepts();
-    C::new(Div, T::MAX, T::ZERO, Some(T::ZERO)).rejects(PrunedBranch);
+    C::new(Div, T::MAX, T::ZERO, Some(T::ZERO)).rejects(T::DIV_BY_ZERO);
 }
 
 pub fn gt_boundaries<C: MathCase<Uint = T>, T: UintFuzz>() {

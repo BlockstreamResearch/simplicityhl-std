@@ -46,8 +46,8 @@ pub trait ConvertCase: DispatchCase + Debug {
 /// - **A new width:** add its name to `uint::num::bits_of`, create
 ///   `tests/stdlib/<width>/convert.rs` with its table and declare `mod convert;` in the width's
 ///   `mod.rs`. Its Rust type must implement [`UintFuzz`](crate::uint::num::UintFuzz). Mark it
-///   `exhaustive` only if it is at most `EXHAUSTIVE_BITS` wide; wider widths fail to compile
-///   with it.
+///   `exhaustive` only if it is at most `uint::check::EXHAUSTIVE_BITS` wide; wider widths fail
+///   to compile with it.
 /// - **A new kind of conversion** (say, a checked one returning `Option`): add a list to the
 ///   pattern below and a module template for it next to `lossless` and `narrowing`, with
 ///   scenarios in `uint::convert::{unit, fuzz}`.
@@ -156,7 +156,7 @@ macro_rules! convert_tests {
     (@stamp exhaustive, $t:ident; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
         const _: () = assert!(
             <Case as $crate::uint::convert::case::ConvertCase>::SOURCE_BITS
-                <= $crate::uint::convert::unit::EXHAUSTIVE_BITS,
+                <= $crate::uint::check::EXHAUSTIVE_BITS,
             "the unit tests check only samples of this width, keep its fuzz tests",
         );
 

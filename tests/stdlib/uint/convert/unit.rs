@@ -1,11 +1,8 @@
 use crate::common::core::Expect::{self, AssertFailed};
-use crate::uint::check::check_all;
+use crate::uint::check::{EXHAUSTIVE_BITS, check_all, samples};
 use crate::uint::num::UintFuzz;
 
 use super::case::ConvertCase;
-
-/// The largest domain, in bits, that the tests check value by value and bit by bit.
-pub const EXHAUSTIVE_BITS: u32 = 4;
 
 /// Every value up to `max_of(fits)` converts to itself.
 pub fn preserves_value<C: ConvertCase<Uint = T>, T: UintFuzz>(fits: u32) {
@@ -36,22 +33,4 @@ pub fn rejects_wrong_expected<C: ConvertCase<Uint = T>, T: UintFuzz>(fits: u32) 
             .iter()
             .map(move |&bit| (C::new(a, a ^ (T::ONE << bit)), AssertFailed))
     }));
-}
-
-/// All of `low..=high` if it spans at most `2^EXHAUSTIVE_BITS` values, otherwise both ends and
-/// their neighbours.
-fn samples<T: UintFuzz>(low: T, high: T) -> impl Iterator<Item = T> {
-    let mut values = vec![low];
-
-    if high - low > T::max_of(EXHAUSTIVE_BITS) {
-        values.extend([low + T::ONE, high - T::ONE, high]);
-    } else {
-        while let Some(&last) = values.last()
-            && last < high
-        {
-            values.push(last + T::ONE);
-        }
-    }
-
-    values.into_iter()
 }
