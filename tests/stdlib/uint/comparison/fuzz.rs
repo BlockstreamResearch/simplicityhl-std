@@ -49,7 +49,7 @@ pub fn ordered<C: ComparisonCase<Uint = T>, T: UintFuzz>(
     });
 }
 
-/// Should always reject reversed case.
+/// `expected` is the opposite of the reference result.
 pub fn rejects_wrong_expected<C: ComparisonCase<Uint = T>, T: UintFuzz>(
     context: &TestContext<FuzzMode>,
     op: ComparisonOp,

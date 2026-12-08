@@ -21,12 +21,8 @@ pub trait MathCase: DispatchCase + Debug {
 /// ```
 ///
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live
-/// at `simplicityhl_std::artifacts::tests::<width>::math`. A width whose program lives elsewhere
-/// names its arguments type, and its `TestUint` impl names the program:
-///
-/// ```ignore
-/// crate::uint_math_tests!(u128 => simplicityhl_std::artifacts::tests::u128::math::api::derived_api::ApiArguments);
-/// ```
+/// at `simplicityhl_std::artifacts::tests::<width>::math`, or where its `impl_uint!` line in
+/// `uint::num` names it.
 ///
 /// # Extending
 ///
@@ -45,11 +41,6 @@ pub trait MathCase: DispatchCase + Debug {
 #[macro_export]
 macro_rules! uint_math_tests {
     ($t:ident) => {
-        $crate::uint_math_tests!(
-            $t => simplicityhl_std::artifacts::tests::$t::math::derived_math::MathArguments
-        );
-    };
-    ($t:ident => $arguments:path) => {
         #[allow(unused_imports)]
         use std::cmp::Ordering::{Equal, Greater, Less};
 
@@ -66,10 +57,10 @@ macro_rules! uint_math_tests {
         impl $crate::common::case::DispatchCase for Case {
             type Program = <$t as $crate::common::uint::TestUint>::Program;
 
-            const PROGRAM_NAME: &'static str = concat!(stringify!($t), "::math");
+            const PROGRAM_NAME: &'static str = <$t as $crate::uint::num::UintFuzz>::MATH_PROGRAM;
 
-            fn arguments() -> $arguments {
-                $arguments {}
+            fn arguments() -> <Self::Program as simplex::program::ProgramSchema>::Arguments {
+                <$t as $crate::uint::num::UintFuzz>::math_arguments()
             }
 
             fn into_witness(self) -> <$t as $crate::common::uint::TestUint>::Witness {

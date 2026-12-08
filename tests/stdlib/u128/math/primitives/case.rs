@@ -7,7 +7,7 @@ use simplicityhl_std::artifacts::tests::u128::math::primitives::derived_primitiv
 };
 
 use crate::common::case::DispatchCase;
-use crate::uint::num::UintFuzz;
+use crate::uint::num::{Halves, UintFuzz};
 
 /// Set to `1 << 63` because a `u64` limb in base 2^64 is considered "normalized" when its
 /// most significant bit (bit 63) is `1`, meaning its value is at least 2^63.
@@ -219,7 +219,7 @@ pub fn calculate_normalizer_base_64_reference(b: u128, is_b_u128: bool) -> Case 
 /// `expected` is the normalizer of the selected word without the guards, so only a guard can
 /// reject: for a zero word there is none, and `0` is only a placeholder.
 pub fn calculate_normalizer_base_64_unguarded(b: u128, is_b_u128: bool) -> Case {
-    let (high, low) = split(b);
+    let (high, low) = b.halves();
     let word = if is_b_u128 { high } else { low };
 
     calculate_normalizer_base_64(b, is_b_u128, normalizer_of(word).unwrap_or(0))
@@ -263,7 +263,8 @@ pub fn div_mod_128_64_reference(a: u128, b: u64) -> Case {
     div_mod_128_64(a, b, (a / b_wide, (a % b_wide) as u64))
 }
 
-/// The divisor guard asserts before dividing, so the result without it is not defined and
+/// There is no divisor guard: `jet::div_mod_64` divides by zero, and only the assert on a zero
+/// word in `calculate_normalizer_base_64` rejects. The result without it is not defined and
 /// `(0, 0)` is only a placeholder.
 pub fn div_mod_128_64_by_zero(a: u128) -> Case {
     div_mod_128_64(a, 0, (0, 0))
@@ -282,7 +283,8 @@ pub fn div_mod_128_reference(a: u128, b: u128) -> Case {
     div_mod_128(a, b, (a / b, a % b))
 }
 
-/// See [`div_mod_128_64_by_zero`].
+/// `div_mod_128` asserts a non-zero divisor before dividing, so the result without that guard
+/// is not defined and `(0, 0)` is only a placeholder.
 pub fn div_mod_128_by_zero(a: u128) -> Case {
     div_mod_128(a, 0, (0, 0))
 }
@@ -305,7 +307,7 @@ pub fn sub_reference(borrow: bool, a: u128, b: u128) -> Flagged {
 
 /// `ceil(2^63 / word)` for the word `is_b_u128` selects, or `None` where the function asserts.
 pub fn normalizer_reference(b: u128, is_b_u128: bool) -> Option<u64> {
-    match split(b) {
+    match b.halves() {
         (high, _) if is_b_u128 => normalizer_of(high),
         (0, low) => normalizer_of(low),
         _ => None,
@@ -324,10 +326,6 @@ pub fn quotient_digit_reference((u2, u1, u0): (u64, u64, u64), (v1, v0): (u64, u
     let u = (U256::from(u2) << 128) | U256::from(join(u1, u0));
 
     (u / U256::from(join(v1, v0))).as_u64()
-}
-
-pub fn split(value: u128) -> (u64, u64) {
-    ((value >> 64) as u64, value as u64)
 }
 
 pub fn join(high: u64, low: u64) -> u128 {

@@ -1,6 +1,6 @@
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::{self, AssertFailed, PrunedBranch};
-use crate::uint::check::check_all;
+use crate::uint::check::{check_all, edge_pairs, edges};
 use crate::uint::num::UintFuzz;
 
 use super::case::{
@@ -8,28 +8,23 @@ use super::case::{
     sub_reference,
 };
 
-const EDGES: [u128; 7] = [
-    0,
-    1,
-    u64::MAX as u128,
-    1 << 64,
-    u128::MAX / 2,
-    u128::MAX - 1,
-    u128::MAX,
-];
-
-const WORD_EDGES: [u64; 5] = [0, 1, NORMALIZED - 1, NORMALIZED, u64::MAX];
-
 const HIGH_BIT: u128 = 1 << 127;
 
+fn values() -> Vec<u128> {
+    edges::<u128>(u128::BITS)
+}
+
 fn pairs() -> impl Iterator<Item = (u128, u128)> {
-    EDGES
-        .into_iter()
-        .flat_map(|a| EDGES.into_iter().map(move |b| (a, b)))
+    edge_pairs::<u128>(u128::BITS)
+}
+
+/// Includes both sides of `NORMALIZED`, the top bit of a word.
+fn words() -> Vec<u64> {
+    edges::<u64>(u64::BITS)
 }
 
 fn non_zero_words() -> impl Iterator<Item = u64> {
-    WORD_EDGES.into_iter().filter(|&word| word != 0)
+    words().into_iter().filter(|&word| word != 0)
 }
 
 fn accepted(cases: impl IntoIterator<Item = Case>) {
@@ -73,8 +68,8 @@ fn add_128_carry_rejects_wrong_result() {
 
 #[test]
 fn add_128_64_carry_matches_reference() {
-    accepted(EDGES.into_iter().flat_map(|a| {
-        WORD_EDGES
+    accepted(values().into_iter().flat_map(|a| {
+        words()
             .into_iter()
             .map(move |b| case::add_128_64_carry_reference(a, b))
     }));
@@ -82,8 +77,8 @@ fn add_128_64_carry_matches_reference() {
 
 #[test]
 fn add_128_64_carry_rejects_wrong_result() {
-    rejected(EDGES.into_iter().flat_map(|a| {
-        WORD_EDGES.into_iter().flat_map(move |b| {
+    rejected(values().into_iter().flat_map(|a| {
+        words().into_iter().flat_map(move |b| {
             wrong_flagged(add_reference(NO_CARRY, a, u128::from(b)))
                 .map(|wrong| case::add_128_64_carry(a, b, wrong))
         })
@@ -204,8 +199,8 @@ fn mul_128_wide_rejects_wrong_result() {
 
 #[test]
 fn mul_128_64_wide_matches_reference() {
-    accepted(EDGES.into_iter().flat_map(|a| {
-        WORD_EDGES
+    accepted(values().into_iter().flat_map(|a| {
+        words()
             .into_iter()
             .map(move |b| case::mul_128_64_wide_reference(a, b))
     }));
@@ -213,8 +208,8 @@ fn mul_128_64_wide_matches_reference() {
 
 #[test]
 fn mul_128_64_wide_rejects_wrong_result() {
-    rejected(EDGES.into_iter().flat_map(|a| {
-        WORD_EDGES.into_iter().flat_map(move |b| {
+    rejected(values().into_iter().flat_map(|a| {
+        words().into_iter().flat_map(move |b| {
             wrong_wide(a.mul_wide(u128::from(b))).map(|wrong| case::mul_128_64_wide(a, b, wrong))
         })
     }));
@@ -247,16 +242,15 @@ fn calculate_normalizer_base_64_rejects_high_word_with_low_selector() {
 
 #[test]
 fn calculate_normalizer_base_64_rejects_zero_word() {
-    rejected(WORD_EDGES.into_iter().flat_map(|low| {
-        [
-            case::calculate_normalizer_base_64_unguarded(u128::from(low), true),
-            case::calculate_normalizer_base_64_unguarded(0, false),
-        ]
-    }));
+    let zero_high_words = words()
+        .into_iter()
+        .map(|low| case::calculate_normalizer_base_64_unguarded(u128::from(low), true));
+
+    rejected(zero_high_words.chain([case::calculate_normalizer_base_64_unguarded(0, false)]));
 }
 
 #[test]
-fn calculate_normalizer_base_64_rejects_wrong_expected() {
+fn calculate_normalizer_base_64_rejects_wrong_result() {
     rejected(non_zero_words().flat_map(|word| {
         let low = u128::from(word);
         let high = join(word, 0);
@@ -273,17 +267,20 @@ fn calculate_normalizer_base_64_rejects_wrong_expected() {
 // 8. estimate_quotient_digit_base_64
 
 /// Normalized divisors and dividends whose top two digits are below the divisor, including
-/// `u2 == v1`, where the first estimate is `2^64 - 1` and is corrected down.
+/// `u2 == v1`, where the first estimate is `2^64 - 1`: corrected down while `u1 + v1` fits in a
+/// word, exact once it overflows.
 fn digit_inputs() -> impl Iterator<Item = ((u64, u64, u64), (u64, u64))> {
     [NORMALIZED, u64::MAX].into_iter().flat_map(|v1| {
         [0, 1, u64::MAX].into_iter().flat_map(move |v0| {
             [0, v1 - 1, v1].into_iter().flat_map(move |u2| {
-                [0, u64::MAX].into_iter().flat_map(move |u1| {
-                    [0, u64::MAX]
-                        .into_iter()
-                        .map(move |u0| ((u2, u1, u0), (v1, v0)))
-                        .filter(|&(u, v)| (u.0, u.1) < v)
-                })
+                [0, v0.saturating_sub(1), u64::MAX]
+                    .into_iter()
+                    .flat_map(move |u1| {
+                        [0, u64::MAX]
+                            .into_iter()
+                            .map(move |u0| ((u2, u1, u0), (v1, v0)))
+                            .filter(|&(u, v)| (u.0, u.1) < v)
+                    })
             })
         })
     })
@@ -293,9 +290,21 @@ fn digit_inputs() -> impl Iterator<Item = ((u64, u64, u64), (u64, u64))> {
 fn estimate_quotient_digit_base_64_matches_reference() {
     let inputs: Vec<_> = digit_inputs().collect();
 
+    let remainder_overflows = |&((u2, u1, _), (v1, _)): &((u64, u64, u64), (u64, u64))| {
+        (u2 == v1).then(|| u1.checked_add(v1).is_none())
+    };
+
     assert!(
-        inputs.iter().any(|&((u2, _, _), (v1, _))| u2 == v1),
-        "no case reaches the u2 == v1 estimate"
+        inputs
+            .iter()
+            .any(|input| remainder_overflows(input) == Some(false)),
+        "no case corrects the u2 == v1 estimate"
+    );
+    assert!(
+        inputs
+            .iter()
+            .any(|input| remainder_overflows(input) == Some(true)),
+        "no case keeps the u2 == v1 estimate"
     );
 
     accepted(
@@ -319,7 +328,7 @@ fn estimate_quotient_digit_base_64_rejects_wrong_digit() {
 
 #[test]
 fn div_mod_128_64_matches_reference() {
-    accepted(EDGES.into_iter().flat_map(|a| {
+    accepted(values().into_iter().flat_map(|a| {
         non_zero_words()
             .chain([2, 3])
             .map(move |b| case::div_mod_128_64_reference(a, b))
@@ -328,12 +337,12 @@ fn div_mod_128_64_matches_reference() {
 
 #[test]
 fn div_mod_128_64_rejects_div_by_zero() {
-    rejected(EDGES.map(case::div_mod_128_64_by_zero));
+    rejected(values().into_iter().map(case::div_mod_128_64_by_zero));
 }
 
 #[test]
 fn div_mod_128_64_rejects_wrong_result() {
-    rejected(EDGES.into_iter().flat_map(|a| {
+    rejected(values().into_iter().flat_map(|a| {
         non_zero_words().flat_map(move |b| {
             let (quotient, remainder) = (a / u128::from(b), (a % u128::from(b)) as u64);
 
@@ -383,7 +392,7 @@ fn div_mod_128_matches_reference() {
 
 #[test]
 fn div_mod_128_rejects_div_by_zero() {
-    rejected(EDGES.map(case::div_mod_128_by_zero));
+    rejected(values().into_iter().map(case::div_mod_128_by_zero));
 }
 
 #[test]

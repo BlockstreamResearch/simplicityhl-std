@@ -42,8 +42,9 @@ pub fn overflows<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T, c: T) -> C {
 }
 
 /// Up to u32, `0` is what `jet::divide_{16,32,64}` returns for a zero divisor, so only the
-/// zero-divisor guard can reject. For u64, `div_mod_128` asserts a non-zero divisor before
-/// dividing, so the result without that guard is not defined and `0` is only a placeholder.
+/// zero-divisor guard can reject. For u64 and u128, `div_mod_128` and `div_256` assert a
+/// non-zero divisor before dividing, so the result without that guard is not defined and `0` is
+/// only a placeholder.
 pub fn by_zero<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T) -> C {
     C::new(a, b, T::ZERO, T::ZERO)
 }
