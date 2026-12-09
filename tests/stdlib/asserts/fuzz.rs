@@ -58,13 +58,19 @@ fn arb_distinct<T: PartialEq + Debug>(
 
 fn arb_distinct_near<T>(values: impl Strategy<Value = T> + 'static) -> impl Strategy<Value = (T, T)>
 where
-    T: TestUint + Shl<Output = T> + BitXor<Output = T> + From<u8> + PartialEq + Debug + 'static,
+    T: TestUint
+        + Shl<u32, Output = T>
+        + BitXor<Output = T>
+        + From<u8>
+        + PartialEq
+        + Debug
+        + 'static,
 {
     let values: BoxedStrategy<T> = values.boxed();
 
     prop_oneof![
         arb_distinct(values.clone()),
-        (values, 0..T::BITS).prop_map(|(a, bit)| (a, a ^ (T::ONE << T::from(bit as u8)))),
+        (values, 0..T::BITS).prop_map(|(a, bit)| (a, a ^ (T::ONE << bit))),
     ]
 }
 

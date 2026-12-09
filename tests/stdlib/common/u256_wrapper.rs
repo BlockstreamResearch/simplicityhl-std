@@ -1,4 +1,4 @@
-use std::ops::{Add, BitXor, Deref, DerefMut, Div, Mul, Shl, Sub};
+use std::ops::{Add, BitAnd, BitOr, BitXor, Deref, DerefMut, Div, Mul, Shl, Shr, Sub};
 
 use primitive_types::U256;
 use rand::Rng;
@@ -73,10 +73,38 @@ impl BitXor for U256Wrapper {
     }
 }
 
-impl Shl for U256Wrapper {
+impl BitAnd for U256Wrapper {
     type Output = U256Wrapper;
-    fn shl(self, rhs: Self) -> Self::Output {
-        U256Wrapper(self.0 << rhs.0)
+    fn bitand(self, rhs: Self) -> Self::Output {
+        U256Wrapper(self.0 & rhs.0)
+    }
+}
+
+impl BitOr for U256Wrapper {
+    type Output = U256Wrapper;
+    fn bitor(self, rhs: Self) -> Self::Output {
+        U256Wrapper(self.0 | rhs.0)
+    }
+}
+
+impl Shl<u32> for U256Wrapper {
+    type Output = U256Wrapper;
+    fn shl(self, rhs: u32) -> Self::Output {
+        U256Wrapper(self.0 << rhs as usize)
+    }
+}
+
+impl Shr<u32> for U256Wrapper {
+    type Output = U256Wrapper;
+    fn shr(self, rhs: u32) -> Self::Output {
+        U256Wrapper(self.0 >> rhs as usize)
+    }
+}
+
+/// The big-endian bytes a `u256` witness field holds.
+impl From<U256Wrapper> for [u8; 32] {
+    fn from(v: U256Wrapper) -> Self {
+        v.to_be_bytes()
     }
 }
 
