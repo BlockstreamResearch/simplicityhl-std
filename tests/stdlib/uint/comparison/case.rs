@@ -49,6 +49,7 @@ pub fn negated<C: ComparisonCase<Uint = T>, T: UintFuzz>(op: ComparisonOp, a: T,
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live at
 /// `simplicityhl_std::artifacts::tests::<width>::comparison`, with the operations in
 /// [`ComparisonOp`] order and an `expected_bool: bool` witness.
+/// A width with no Rust type of its own names the type it is passed as: `u256 as U256Wrapper`.
 ///
 /// # Extending
 ///
@@ -62,7 +63,10 @@ pub fn negated<C: ComparisonCase<Uint = T>, T: UintFuzz>(op: ComparisonOp, a: T,
 ///   `uint::comparison::{unit, fuzz}` and add it to the `@op` lines it applies to.
 #[macro_export]
 macro_rules! comparison_tests {
-    ($w:ident; is_zero: $is_zero:ident, lt: $lt:ident, le: $le:ident $(,)?) => {
+    ($w:ident; $($rest:tt)*) => {
+        $crate::comparison_tests!($w as $w; $($rest)*);
+    };
+    ($w:ident as $t:ty; is_zero: $is_zero:ident, lt: $lt:ident, le: $le:ident $(,)?) => {
         use simplicityhl_std::artifacts::tests::$w::comparison::ComparisonProgram;
         use simplicityhl_std::artifacts::tests::$w::comparison::derived_comparison::{
             ComparisonArguments, ComparisonWitness,
@@ -90,21 +94,22 @@ macro_rules! comparison_tests {
         }
 
         impl $crate::uint::comparison::case::ComparisonCase for Case {
-            type Uint = $w;
+            type Uint = $t;
 
-            fn new(op: ComparisonOp, a: $w, b: $w, expected: bool) -> Self {
+            #[allow(clippy::useless_conversion)]
+            fn new(op: ComparisonOp, a: $t, b: $t, expected: bool) -> Self {
                 Case {
                     witness: ComparisonWitness {
                         function_index: op as u8,
-                        first_arg: a,
-                        second_arg: b,
+                        first_arg: a.into(),
+                        second_arg: b.into(),
                         expected_bool: expected,
                     },
                 }
             }
         }
 
-        $crate::comparison_tests!(@op $w, $is_zero, IsZero;
+        $crate::comparison_tests!(@op $t, $is_zero, IsZero;
             unit: [matches_reference, rejects_wrong_expected];
             fuzz: [
                 matches_reference      => matches_reference(),
@@ -113,7 +118,7 @@ macro_rules! comparison_tests {
                 rejects_wrong_expected => rejects_wrong_expected(),
             ];
         );
-        $crate::comparison_tests!(@op $w, $lt, Lt;
+        $crate::comparison_tests!(@op $t, $lt, Lt;
             unit: [matches_reference, rejects_wrong_expected];
             fuzz: [
                 matches_reference      => matches_reference(),
@@ -123,7 +128,7 @@ macro_rules! comparison_tests {
                 rejects_wrong_expected => rejects_wrong_expected(),
             ];
         );
-        $crate::comparison_tests!(@op $w, $le, Le;
+        $crate::comparison_tests!(@op $t, $le, Le;
             unit: [matches_reference, rejects_wrong_expected];
             fuzz: [
                 matches_reference      => matches_reference(),
@@ -135,7 +140,7 @@ macro_rules! comparison_tests {
         );
     };
     (
-        @op $w:ident, $name:ident, $op:ident;
+        @op $t:ty, $name:ident, $op:ident;
         unit: [$($unit:ident),* $(,)?];
         fuzz: [$($fuzz:ident => $scenario:ident($($arg:ident)?)),* $(,)?];
     ) => {
@@ -148,7 +153,7 @@ macro_rules! comparison_tests {
             const OP: $crate::uint::comparison::case::ComparisonOp =
                 $crate::uint::comparison::case::ComparisonOp::$op;
 
-            $crate::stamp_uint_tests!($w, comparison;
+            $crate::stamp_uint_tests!($t, comparison;
                 unit: [$($unit(OP)),*];
                 fuzz: [$($fuzz => $scenario($($arg,)? OP)),*];
             );
