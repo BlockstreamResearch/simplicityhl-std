@@ -24,7 +24,7 @@ pub fn run(
         .extract_pst()
         .expect("the unit transaction is explicit");
 
-    program.execute(&pst, &witness, 0, &network).map(|_| ())
+    program.finalize(&pst, &witness, 0, &network).map(|_| ())
 }
 
 /// A case that fails before the program runs (e.g. a malformed witness) panics instead of
@@ -47,14 +47,14 @@ pub fn check_in(program: &Program, witness: impl Into<WitnessValues>, tx: UnitTx
 fn outcome(result: Result<(), ProgramError>) -> Result<Expect, ProgramError> {
     let execution = match result {
         Ok(()) => return Ok(Expect::Ok),
-        Err(ProgramError::Pruning(execution) | ProgramError::Execution(execution)) => execution,
+        Err(ProgramError::Pruning(execution)) => execution,
         Err(other) => return Err(other),
     };
 
     match execution {
         ExecutionError::JetFailed(_) => Ok(Expect::AssertFailed),
         ExecutionError::ReachedPrunedBranch(_) => Ok(Expect::PrunedBranch),
-        other => Err(ProgramError::Execution(other)),
+        other => Err(ProgramError::Pruning(other)),
     }
 }
 
