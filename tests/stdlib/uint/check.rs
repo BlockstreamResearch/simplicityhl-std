@@ -2,7 +2,7 @@ use std::fmt::Debug;
 use std::panic::{self, AssertUnwindSafe};
 
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect;
+use crate::common::core::Expect::{self, AssertFailed};
 use crate::common::unit::check_in;
 use crate::uint::num::UintFuzz;
 
@@ -24,6 +24,16 @@ pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Ex
             panic::resume_unwind(panic);
         }
     }
+}
+
+/// Checks that every case passes.
+pub fn accepted<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = C>) {
+    check_all(cases.into_iter().map(|case| (case, Expect::Ok)));
+}
+
+/// Checks that every case fails an assertion.
+pub fn rejected<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = C>) {
+    check_all(cases.into_iter().map(|case| (case, AssertFailed)));
 }
 
 /// The largest domain, in bits, that the tests check value by value and bit by bit.

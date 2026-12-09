@@ -1,10 +1,10 @@
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect::{self, AssertFailed, PrunedBranch};
-use crate::uint::check::{check_all, edge_pairs, edges};
+use crate::common::core::Expect::PrunedBranch;
+use crate::uint::check::{accepted, check_all, edge_pairs, edges, rejected};
 use crate::uint::num::UintFuzz;
 
 use super::case::{
-    self, BORROW, CARRY, Case, Flagged, NO_BORROW, NO_CARRY, NORMALIZED, Wide, add_reference, join,
+    self, BORROW, CARRY, Flagged, NO_BORROW, NO_CARRY, NORMALIZED, Wide, add_reference, join,
     sub_reference,
 };
 
@@ -25,14 +25,6 @@ fn words() -> Vec<u64> {
 
 fn non_zero_words() -> impl Iterator<Item = u64> {
     words().into_iter().filter(|&word| word != 0)
-}
-
-fn accepted(cases: impl IntoIterator<Item = Case>) {
-    check_all(cases.into_iter().map(|case| (case, Expect::Ok)));
-}
-
-fn rejected(cases: impl IntoIterator<Item = Case>) {
-    check_all(cases.into_iter().map(|case| (case, AssertFailed)));
 }
 
 /// The result with each part wrong in turn: both ends of the value, and the flag.
