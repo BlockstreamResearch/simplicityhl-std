@@ -1,280 +1,192 @@
-use primitive_types::U256;
-use std::cmp::max;
-use std::ops::Div;
+crate::mul_div_tests!(u256 as crate::common::u256_wrapper::U256Wrapper);
 
-use crate::common::core::{Expect, run};
-use crate::common::helper::generate_u256;
+mod branches {
+    use primitive_types::U256;
 
-use simplicityhl_std::artifacts::tests::u256::mul_div::MulDivProgram as U256MulDivTestProgram;
-use simplicityhl_std::artifacts::tests::u256::mul_div::derived_mul_div::{
-    MulDivArguments as U256MulDivTestArguments, MulDivWitness as U256MulDivTestWitness,
-};
+    use simplex::fuzz::proptest::prelude::Just;
+    use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
+    use simplex::{FuzzMode, TestContext};
 
-use FunctionToTest::*;
+    use crate::common::case::DispatchCase;
+    use crate::common::fuzz::accepts;
+    use crate::common::u256_wrapper::U256Wrapper;
+    use crate::uint::mul_div::case::fitting;
+    use crate::uint::num::UintFuzz;
 
-enum FunctionToTest {
-    MulDiv,
-}
+    use super::Case;
 
-fn program() -> U256MulDivTestProgram {
-    U256MulDivTestProgram::new(&U256MulDivTestArguments {})
-}
+    const POW_128: U256 = U256([0, 0, 1, 0]);
+    const POW_129: U256 = U256([0, 0, 2, 0]);
+    const POW_192: U256 = U256([0, 0, 0, 1]);
+    const POW_255: U256 = U256([0, 0, 0, 1 << 63]);
 
-/// One dispatch arm of the contract, plus the witness it reads.
-struct Case {
-    witness: U256MulDivTestWitness,
-}
+    type Triple = (U256, U256, U256);
 
-fn case(function: FunctionToTest) -> Case {
-    Case {
-        witness: U256MulDivTestWitness {
-            function_index: function as u8,
-            first_arg: [0; 32],
-            second_arg: [0; 32],
-            third_arg: [0; 32],
-            expected: None,
-        },
-    }
-}
-
-impl Case {
-    /// The three operands, `first_arg`, `second_arg` and `third_arg`.
-    fn args(mut self, a: [u8; 32], b: [u8; 32], c: [u8; 32]) -> Self {
-        self.witness.first_arg = a;
-        self.witness.second_arg = b;
-        self.witness.third_arg = c;
-        self
+    fn case((a, b, c): Triple) -> Case {
+        fitting::<Case, U256Wrapper>(U256Wrapper(a), U256Wrapper(b), U256Wrapper(c))
     }
 
-    /// The value the arm should return. `None`, the default, means the arm is
-    /// expected to produce nothing.
-    fn expect(mut self, expected: [u8; 32]) -> Self {
-        self.witness.expected = Some(expected);
-        self
+    fn arb(low: U256, high: U256) -> BoxedStrategy<U256> {
+        U256Wrapper::arb_range(U256Wrapper(low), U256Wrapper(high))
+            .prop_map(|value| value.0)
+            .boxed()
     }
 
-    /// Fund, spend, and expect the spend to succeed.
-    fn run(self, context: &simplex::TestContext) -> anyhow::Result<()> {
-        self.expecting(context, Expect::Ok)
+    /// The high half of `a * b`: a divisor above it keeps the quotient in 256 bits.
+    fn product_high(a: U256, b: U256) -> U256 {
+        U256Wrapper(a).mul_wide(U256Wrapper(b)).0.0
     }
 
-    /// Fund, spend, and expect `expect`.
-    fn expecting(self, context: &simplex::TestContext, expect: Expect) -> anyhow::Result<()> {
-        run(context, program(), self.witness, expect)
+    /// `a, b >= 2^128` and `b <= MAX - 2^128`, so the product has a non-zero high half.
+    fn arb_wide_operands() -> BoxedStrategy<(U256, U256)> {
+        (arb(POW_128, U256::MAX), arb(POW_128, U256::MAX - POW_128)).boxed()
     }
-}
 
-fn safe_u512_to_u256(a: [u8; 64]) -> [u8; 32] {
-    let high = U256::from_big_endian(&a[0..32]);
-    let low = U256::from_big_endian(&a[32..64]);
+    /// A divisor in `max(low, high(a * b) + 1)..=high`.
+    fn arb_divisor_above_product(
+        operands: BoxedStrategy<(U256, U256)>,
+        low: U256,
+        high: U256,
+    ) -> BoxedStrategy<Triple> {
+        operands
+            .prop_filter("a divisor fits above the product", move |&(a, b)| {
+                low.max(product_high(a, b) + 1) <= high
+            })
+            .prop_flat_map(move |(a, b)| {
+                let c = arb(low.max(product_high(a, b) + 1), high);
 
-    assert!(high == U256::zero());
+                (Just(a), Just(b), c)
+            })
+            .boxed()
+    }
 
-    low.to_big_endian()
-}
+    /// `a = (v3, v2, 0, 0)`, `b = q << 192`, `c = (v3, v2, v1, v0)` with `(v1, v0) != 0`: the
+    /// quotient word is estimated as `q`, one too large, and added back.
+    fn add_back(c: U256, q: u64) -> Triple {
+        let c = c | U256::one();
 
-#[simplex::test]
-fn mul_div_256_product_fits_into_u256(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::zero(), U256::from(u128::MAX));
-    let b = generate_u256(U256::zero(), U256::from(u128::MAX));
-    let c = generate_u256(U256::one(), U256::MAX);
+        ((c >> 128) << 128, U256::from(q) << 192, c)
+    }
 
-    let res = safe_u512_to_u256(a.full_mul(b).div(c).to_big_endian());
+    mod unit {
+        use super::*;
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
+        #[test]
+        fn denominator_is_u128() {
+            case((U256::MAX, U256::from(u128::MAX - 1), U256::from(u128::MAX))).accepts();
+            case((U256::MAX, U256::one(), U256::from(u128::MAX))).accepts();
+        }
 
-#[simplex::test]
-fn mul_div_256_intermediate_overflow(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::from(2), U256::MAX);
-    let b = U256::MAX;
-    let c = generate_u256(a, U256::MAX);
+        #[test]
+        fn remainder_is_zero() {
+            let a = (POW_128 << 1) + 5;
 
-    let res = safe_u512_to_u256(a.full_mul(b).div(c).to_big_endian());
+            case((a, U256::MAX - 7, a)).accepts();
+        }
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
+        #[test]
+        fn min_denominator_high_half() {
+            case((POW_129, POW_129, POW_128 + 1)).accepts();
+            case((POW_129, POW_129 - 1, POW_129 - 1)).accepts();
+        }
 
-#[simplex::test]
-fn mul_div_256_result_overflow(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::from(2), U256::MAX);
-    let b = U256::MAX;
-    let c = generate_u256(U256::one(), a);
+        #[test]
+        fn divisor_just_above_product() {
+            let (a, b) = (U256::MAX, U256::MAX - POW_128);
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect([0; 32])
-        .expecting(&context, Expect::AssertFailed)
-}
+            case((a, b, product_high(a, b) + 1)).accepts();
+        }
 
-#[simplex::test]
-fn mul_div_256_remainder_is_zero(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::from(u128::MAX) + 1, U256::MAX);
-    let b = generate_u256(U256::from(u128::MAX) + 1, U256::MAX);
-    let c = a;
+        #[test]
+        fn normalized_divisor() {
+            case((POW_255, U256::MAX - 1, POW_255 | U256::one())).accepts();
+        }
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(b.to_big_endian())
-        .run(&context)
-}
+        #[test]
+        fn divisor_add_back() {
+            case(add_back(U256::MAX, 1)).accepts();
+            case(add_back(POW_255, u64::MAX)).accepts();
+        }
+    }
 
-#[simplex::test]
-fn mul_div_256_denominator_is_u128(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::one(), U256::MAX);
-    let b = generate_u256(U256::one(), U256::from(u128::MAX));
-    let c = generate_u256(b, U256::from(u128::MAX));
+    mod fuzz {
+        use super::*;
 
-    let res = safe_u512_to_u256(a.full_mul(b).div(c).to_big_endian());
+        /// `b <= c <= u128::MAX`, so the quotient fits.
+        #[simplex::fuzz]
+        fn denominator_is_u128(context: TestContext<FuzzMode>) {
+            let inputs = (
+                arb(U256::one(), U256::MAX),
+                arb(U256::one(), U256::from(u128::MAX)),
+            )
+                .prop_flat_map(|(a, b)| (Just(a), Just(b), arb(b, U256::from(u128::MAX))));
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
+            accepts(&context, inputs, case);
+        }
 
-#[simplex::test]
-fn mul_div_256_min_denom_high(context: simplex::TestContext) -> anyhow::Result<()> {
-    let pow129: U256 = U256::from(2).pow(U256::from(129));
+        #[simplex::fuzz]
+        fn remainder_is_zero(context: TestContext<FuzzMode>) {
+            let inputs = (arb(POW_128, U256::MAX), arb(POW_128, U256::MAX));
 
-    let a = generate_u256(U256::from(u128::MAX) + 1, pow129);
-    let b = generate_u256(U256::from(u128::MAX) + 1, pow129);
-    let c = generate_u256(U256::from(u128::MAX) + 1, pow129 - 1);
+            accepts(&context, inputs, |(a, b)| case((a, b, a)));
+        }
 
-    let res = safe_u512_to_u256(a.full_mul(b).div(c).to_big_endian());
+        /// Every operand in `2^128..2^129`: the divisor has the smallest non-zero high half.
+        #[simplex::fuzz]
+        fn min_denominator_high_half(context: TestContext<FuzzMode>) {
+            let inputs = (
+                arb(POW_128, POW_129),
+                arb(POW_128, POW_129),
+                arb(POW_128, POW_129 - 1),
+            );
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
+            accepts(&context, inputs, case);
+        }
 
-#[simplex::test]
-fn mul_div_256_div_by_zero(context: simplex::TestContext) -> anyhow::Result<()> {
-    let a = generate_u256(U256::one(), U256::MAX);
-    let b = generate_u256(U256::one(), U256::MAX);
-    let c = U256::zero();
+        /// A wide divisor above the product's high half: Algorithm D on 512 by 256 bits.
+        #[simplex::fuzz]
+        fn algorithm_d(context: TestContext<FuzzMode>) {
+            accepts(
+                &context,
+                arb_divisor_above_product(arb_wide_operands(), POW_128, U256::MAX),
+                case,
+            );
+        }
 
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect([0; 32])
-        .expecting(&context, Expect::AssertFailed)
-}
+        #[simplex::fuzz]
+        fn divisor_just_above_product(context: TestContext<FuzzMode>) {
+            accepts(&context, arb_wide_operands(), |(a, b)| {
+                case((a, b, product_high(a, b) + 1))
+            });
+        }
 
-#[simplex::test]
-fn mul_div_256_algorithm_d_512_256_check(context: simplex::TestContext) -> anyhow::Result<()> {
-    let pow2_128: U256 = U256::from(u128::MAX) + 1;
+        /// `c >= 2^255`: the normalizer is `1`.
+        #[simplex::fuzz]
+        fn normalized_divisor(context: TestContext<FuzzMode>) {
+            accepts(
+                &context,
+                arb_divisor_above_product(arb_wide_operands(), POW_255, U256::MAX),
+                case,
+            );
+        }
 
-    let a = generate_u256(pow2_128, U256::MAX);
-    let b = generate_u256(pow2_128, U256::MAX - pow2_128);
+        /// `c < 2^255`: the divisor is scaled up before dividing.
+        #[simplex::fuzz]
+        fn unnormalized_divisor(context: TestContext<FuzzMode>) {
+            let operands = (arb(POW_128, U256::MAX), arb(POW_128, POW_192)).boxed();
 
-    let product = a.full_mul(b);
-    let result_high = U256::from_big_endian(&(safe_u512_to_u256((product >> 256).to_big_endian())));
+            accepts(
+                &context,
+                arb_divisor_above_product(operands, POW_128, POW_255 - 1),
+                case,
+            );
+        }
 
-    let c = generate_u256(max(U256::from(u128::MAX) + 1, result_high + 1), U256::MAX);
+        #[simplex::fuzz]
+        fn divisor_add_back(context: TestContext<FuzzMode>) {
+            let inputs = (arb(POW_255, U256::MAX), 1..=u64::MAX);
 
-    let res = safe_u512_to_u256(product.div(c).to_big_endian());
-
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
-
-#[simplex::test]
-fn mul_div_256_algorithm_d_512_256_c_is_res_high(
-    context: simplex::TestContext,
-) -> anyhow::Result<()> {
-    let pow2_128: U256 = U256::from(u128::MAX) + 1;
-
-    let a: U256 = generate_u256(pow2_128, U256::MAX);
-    let b = generate_u256(pow2_128, U256::MAX - pow2_128);
-
-    let product = a.full_mul(b);
-    let result_high = U256::from_big_endian(&(safe_u512_to_u256((product >> 256).to_big_endian())));
-
-    let c = result_high + 1;
-
-    let res = safe_u512_to_u256(product.div(c).to_big_endian());
-
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
-
-#[simplex::test]
-fn mul_div_256_normalize_to_threshold_512_256_63_norm_is_1(
-    context: simplex::TestContext,
-) -> anyhow::Result<()> {
-    let pow2_128: U256 = U256::from(u128::MAX) + 1;
-
-    let a: U256 = generate_u256(pow2_128, U256::MAX);
-    let b = generate_u256(pow2_128, U256::MAX - pow2_128);
-
-    let product = a.full_mul(b);
-    let result_high = U256::from_big_endian(&(safe_u512_to_u256((product >> 256).to_big_endian())));
-
-    let c = generate_u256(
-        max(U256::from(2).pow(U256::from(255)), result_high + 1),
-        U256::MAX,
-    );
-
-    let res = safe_u512_to_u256(product.div(c).to_big_endian());
-
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
-
-#[simplex::test]
-fn mul_div_256_normalize_to_threshold_512_256_63_norm_greater_than_1(
-    context: simplex::TestContext,
-) -> anyhow::Result<()> {
-    let a = generate_u256(U256::from(u128::MAX) + 1, U256::MAX);
-    let b = generate_u256(
-        U256::from(u128::MAX) + 1,
-        U256::from(2).pow(U256::from(192)),
-    );
-
-    let product = a.full_mul(b);
-    let result_high =
-        U256::from_big_endian(&(safe_u512_to_u256((product >> 256).to_big_endian()))) + 1;
-
-    let c = generate_u256(
-        max(U256::from(u128::MAX) + 1, result_high),
-        U256::from(2).pow(U256::from(255)) - 1,
-    );
-
-    let res = safe_u512_to_u256(product.div(c).to_big_endian());
-
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
-}
-
-#[simplex::test]
-fn mul_div_256_div_step_320_256_add_back(context: simplex::TestContext) -> anyhow::Result<()> {
-    let pow2_255: U256 = U256::from(2).pow(U256::from(255));
-
-    // a = (v3, v2, 0, 0), b = q << 192, c = (v3, v2, v1, v0) with (v1, v0) != 0:
-    // the quotient word is estimated as q, which is one too large
-    let c = generate_u256(pow2_255, U256::MAX) | U256::one();
-    let a = (c >> 128) << 128;
-    let b = generate_u256(U256::one(), U256::from(u64::MAX)) << 192;
-
-    let res = safe_u512_to_u256(a.full_mul(b).div(c).to_big_endian());
-
-    case(MulDiv)
-        .args(a.to_big_endian(), b.to_big_endian(), c.to_big_endian())
-        .expect(res)
-        .run(&context)
+            accepts(&context, inputs, |(c, q)| case(add_back(c, q)));
+        }
+    }
 }
