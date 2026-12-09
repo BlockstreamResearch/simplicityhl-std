@@ -133,8 +133,10 @@ impl Halves<U256Wrapper> for U512 {
     }
 }
 
-/// Also implements `common::uint::TestUint`, which `asserts` and the u256 scenarios still
-/// use, with the width's `math` test program.
+/// Implements [`UintFuzz`] and its supertrait [`TestUint`] for each width, both
+/// with the width's `math` test program.
+/// - `UintFuzz` drives the shared `uint` tests.
+/// - `asserts` uses `TestUint` on its own.
 ///
 /// # Extending
 ///

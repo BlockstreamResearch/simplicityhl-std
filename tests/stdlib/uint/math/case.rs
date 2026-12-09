@@ -23,6 +23,8 @@ pub trait MathCase: DispatchCase + Debug {
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live
 /// at `simplicityhl_std::artifacts::tests::<width>::math`, or where its `impl_uint!` line in
 /// `uint::num` names it.
+/// A width with no Rust type of its own passes the type it is
+/// implemented for: `crate::uint_math_tests!(crate::common::u256_wrapper::U256Wrapper)`.
 ///
 /// # Extending
 ///
@@ -40,7 +42,7 @@ pub trait MathCase: DispatchCase + Debug {
 ///   `Arith::inputs`; then add tests as above.
 #[macro_export]
 macro_rules! uint_math_tests {
-    ($t:ident) => {
+    ($t:ty) => {
         #[allow(unused_imports)]
         use std::cmp::Ordering::{Equal, Greater, Less};
 
