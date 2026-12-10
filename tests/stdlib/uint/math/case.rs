@@ -22,9 +22,8 @@ pub trait MathCase: DispatchCase + Debug {
 ///
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live
 /// at `simplicityhl_std::artifacts::tests::<width>::math`, or where its `impl_uint!` line in
-/// `uint::num` names it.
-/// A width with no Rust type of its own passes the type it is
-/// implemented for: `crate::uint_math_tests!(crate::common::u256_wrapper::U256Wrapper)`.
+/// `uint::num` names it. The macro takes only the type, since `impl_uint!` already ties it to
+/// its width: `crate::uint_math_tests!(crate::common::u256_wrapper::U256Wrapper)`.
 ///
 /// # Extending
 ///

@@ -5,12 +5,11 @@ use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
-use crate::u256::support::{
-    arb_arith, arb_flagged_error, arb_non_zero_u256, arb_range, arb_u256, wrong_flagged,
-};
+use crate::u256::support::{arb_arith, arb_non_zero_u256, arb_range, arb_u256};
 use crate::uint::math::ops::Domain::{Fails, Fits};
 use crate::uint::num::Arith::Add;
 use crate::uint::num::UintFuzz;
+use crate::uint::wrong::{arb_flagged_error, wrong_flagged_at};
 
 use super::case::{self, CARRY, NO_CARRY, add_reference};
 
@@ -41,10 +40,10 @@ fn add_256_carry_overflows(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn add_256_carry_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), arb_u256(), arb_flagged_error());
+    let inputs = (arb_u256(), arb_u256(), arb_flagged_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::add_256_carry(a, b, wrong_flagged(add_reference(NO_CARRY, a, b), error))
+        case::add_256_carry(a, b, wrong_flagged_at(add_reference(NO_CARRY, a, b), error))
     });
 }
 
@@ -73,12 +72,12 @@ fn add_256_128_carry_overflows(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn add_256_128_carry_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u128::arb_any(), arb_flagged_error());
+    let inputs = (arb_u256(), u128::arb_any(), arb_flagged_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
         let expected = add_reference(NO_CARRY, a, U256::from(b));
 
-        case::add_256_128_carry(a, b, wrong_flagged(expected, error))
+        case::add_256_128_carry(a, b, wrong_flagged_at(expected, error))
     });
 }
 
@@ -111,14 +110,19 @@ fn full_add_256_overflows_with_carry(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn full_add_256_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (any::<bool>(), arb_u256(), arb_u256(), arb_flagged_error());
+    let inputs = (
+        any::<bool>(),
+        arb_u256(),
+        arb_u256(),
+        arb_flagged_error::<U256>(),
+    );
 
     rejects(&context, inputs, |(carry, a, b, error)| {
         case::full_add_256(
             carry,
             a,
             b,
-            wrong_flagged(add_reference(carry, a, b), error),
+            wrong_flagged_at(add_reference(carry, a, b), error),
         )
     });
 }

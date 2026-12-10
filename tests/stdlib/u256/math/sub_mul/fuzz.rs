@@ -5,13 +5,13 @@ use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
-use crate::u256::support::{
-    arb_arith, arb_flagged_error, arb_range, arb_u256, arb_wide_error, bit, join, wrong_flagged,
-    wrong_wide,
-};
+use crate::u256::support::{arb_arith, arb_range, arb_u256, join};
 use crate::uint::math::ops::Domain::{Fails, Fits};
 use crate::uint::num::Arith::Sub;
 use crate::uint::num::{Halves, UintFuzz};
+use crate::uint::wrong::{
+    arb_flagged_error, arb_wide_error, flip, wrong_flagged_at, wrong_wide_at,
+};
 
 use super::case::{self, BORROW, NO_BORROW, mul_512_128_reference, mul_wide, sub_reference};
 
@@ -79,10 +79,10 @@ fn sub_256_borrow_max_low_difference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn sub_256_borrow_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), arb_u256(), arb_flagged_error());
+    let inputs = (arb_u256(), arb_u256(), arb_flagged_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::sub_256_borrow(a, b, wrong_flagged(sub_reference(a, b), error))
+        case::sub_256_borrow(a, b, wrong_flagged_at(sub_reference(a, b), error))
     });
 }
 
@@ -97,10 +97,10 @@ fn mul_256_wide_matches_reference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn mul_256_wide_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), arb_u256(), arb_wide_error());
+    let inputs = (arb_u256(), arb_u256(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::mul_256_wide(a, b, wrong_wide(mul_wide(a, b), error, 256))
+        case::mul_256_wide(a, b, wrong_wide_at(mul_wide(a, b), error, 256))
     });
 }
 
@@ -115,12 +115,12 @@ fn mul_256_64_wide_matches_reference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn mul_256_64_wide_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u64::arb_any(), arb_wide_error());
+    let inputs = (arb_u256(), u64::arb_any(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
         let expected = mul_wide(a, U256::from(b));
 
-        case::mul_256_64_wide(a, b, wrong_wide(expected, error, 64))
+        case::mul_256_64_wide(a, b, wrong_wide_at(expected, error, 64))
     });
 }
 
@@ -135,12 +135,12 @@ fn mul_256_128_wide_matches_reference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn mul_256_128_wide_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u128::arb_any(), arb_wide_error());
+    let inputs = (arb_u256(), u128::arb_any(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
         let expected = mul_wide(a, U256::from(b));
 
-        case::mul_256_128_wide(a, b, wrong_wide(expected, error, 128))
+        case::mul_256_128_wide(a, b, wrong_wide_at(expected, error, 128))
     });
 }
 
@@ -208,6 +208,6 @@ fn mul_256_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
     rejects(&context, inputs, |((a, b), index)| {
         let (_, low) = mul_wide(a, U256::from(b));
 
-        case::mul_256_128(a, b, low ^ bit(index))
+        case::mul_256_128(a, b, flip(low, index))
     });
 }

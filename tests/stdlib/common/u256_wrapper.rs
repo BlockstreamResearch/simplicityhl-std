@@ -1,15 +1,44 @@
 use std::ops::{Add, BitAnd, BitOr, BitXor, Deref, DerefMut, Div, Mul, Shl, Shr, Sub};
 
-use primitive_types::U256;
+use primitive_types::{U256, U512};
 use rand::Rng;
 use rand::distributions::uniform::{SampleBorrow, SampleUniform, UniformSampler};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct U256Wrapper(pub U256);
 
+/// The arithmetic of the Rust primitives, which `uint::num::impl_uint!` calls on every width.
 impl U256Wrapper {
     pub fn to_be_bytes(self) -> [u8; 32] {
         self.0.to_big_endian()
+    }
+
+    pub fn checked_add(self, rhs: Self) -> Option<Self> {
+        self.0.checked_add(rhs.0).map(Self)
+    }
+
+    pub fn checked_sub(self, rhs: Self) -> Option<Self> {
+        self.0.checked_sub(rhs.0).map(Self)
+    }
+
+    pub fn checked_mul(self, rhs: Self) -> Option<Self> {
+        self.0.checked_mul(rhs.0).map(Self)
+    }
+
+    pub fn checked_div(self, rhs: Self) -> Option<Self> {
+        self.0.checked_div(rhs.0).map(Self)
+    }
+
+    pub fn wrapping_add(self, rhs: Self) -> Self {
+        Self(self.0.overflowing_add(rhs.0).0)
+    }
+
+    pub fn wrapping_sub(self, rhs: Self) -> Self {
+        Self(self.0.overflowing_sub(rhs.0).0)
+    }
+
+    pub fn wrapping_mul(self, rhs: Self) -> Self {
+        Self(self.0.overflowing_mul(rhs.0).0)
     }
 }
 
@@ -105,6 +134,12 @@ impl Shr<u32> for U256Wrapper {
 impl From<U256Wrapper> for [u8; 32] {
     fn from(v: U256Wrapper) -> Self {
         v.to_be_bytes()
+    }
+}
+
+impl From<U256Wrapper> for U512 {
+    fn from(v: U256Wrapper) -> Self {
+        U512::from(v.0)
     }
 }
 

@@ -2,13 +2,11 @@ use crate::common::case::DispatchCase;
 use crate::common::core::Expect::PrunedBranch;
 use crate::uint::check::{accepted, check_all, edge_pairs, edges, rejected};
 use crate::uint::num::UintFuzz;
+use crate::uint::wrong::{wrong_flagged, wrong_wide};
 
 use super::case::{
-    self, BORROW, CARRY, Flagged, NO_BORROW, NO_CARRY, NORMALIZED, Wide, add_reference, join,
-    sub_reference,
+    self, BORROW, CARRY, NO_BORROW, NO_CARRY, NORMALIZED, add_reference, join, sub_reference,
 };
-
-const HIGH_BIT: u128 = 1 << 127;
 
 fn values() -> Vec<u128> {
     edges::<u128>(u128::BITS)
@@ -25,21 +23,6 @@ fn words() -> Vec<u64> {
 
 fn non_zero_words() -> impl Iterator<Item = u64> {
     words().into_iter().filter(|&word| word != 0)
-}
-
-/// The result with each part wrong in turn: both ends of the value, and the flag.
-fn wrong_flagged((flag, value): Flagged) -> [Flagged; 3] {
-    [(flag, value ^ 1), (flag, value ^ HIGH_BIT), (!flag, value)]
-}
-
-/// The result with both ends of each half wrong in turn.
-fn wrong_wide((high, low): Wide) -> [Wide; 4] {
-    [
-        (high ^ 1, low),
-        (high ^ HIGH_BIT, low),
-        (high, low ^ 1),
-        (high, low ^ HIGH_BIT),
-    ]
 }
 
 // 0. add_128_carry
@@ -180,11 +163,9 @@ fn mul_128_wide_matches_reference() {
 
 #[test]
 fn mul_128_wide_rejects_wrong_result() {
-    rejected(
-        pairs().flat_map(|(a, b)| {
-            wrong_wide(a.mul_wide(b)).map(|wrong| case::mul_128_wide(a, b, wrong))
-        }),
-    );
+    rejected(pairs().flat_map(|(a, b)| {
+        wrong_wide(a.mul_wide(b), u128::BITS).map(|wrong| case::mul_128_wide(a, b, wrong))
+    }));
 }
 
 // 6. mul_128_64_wide
@@ -202,7 +183,8 @@ fn mul_128_64_wide_matches_reference() {
 fn mul_128_64_wide_rejects_wrong_result() {
     rejected(values().into_iter().flat_map(|a| {
         words().into_iter().flat_map(move |b| {
-            wrong_wide(a.mul_wide(u128::from(b))).map(|wrong| case::mul_128_64_wide(a, b, wrong))
+            wrong_wide(a.mul_wide(u128::from(b)), u128::BITS)
+                .map(|wrong| case::mul_128_64_wide(a, b, wrong))
         })
     }));
 }

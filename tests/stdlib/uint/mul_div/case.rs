@@ -58,8 +58,8 @@ pub fn by_zero<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T) -> C {
 /// ```
 ///
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live at
-/// `simplicityhl_std::artifacts::tests::<width>::mul_div`.
-/// A width with custom type is passed as: `crate::mul_div_tests!(u256 as U256Wrapper)`.
+/// `simplicityhl_std::artifacts::tests::<width>::mul_div`. A width with no Rust type of its
+/// own names the type it is passed as: `u256 as U256Wrapper`.
 ///
 /// # Extending
 ///

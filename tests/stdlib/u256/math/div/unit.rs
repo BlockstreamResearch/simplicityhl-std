@@ -170,7 +170,7 @@ fn div_mod_256_128_rejects_wrong_result() {
 // 4. div_mod_256
 
 /// One case per branch of `div_mod_256`.
-fn div_mod_branches() -> [(U256, U256); 14] {
+fn div_mod_branches() -> [(U256, U256); 15] {
     let small = U256::from(u128::MAX);
 
     [
@@ -192,8 +192,10 @@ fn div_mod_branches() -> [(U256, U256); 14] {
         (U256::MAX, POW_128),
         (U256::MAX, join(1, u128::MAX)),
         (join(u128::MAX, 0), join(NORMALIZED, 1)),
-        // a quotient digit estimated one too large
+        // b fits in a half: a base 2^64 quotient digit estimated one too large
         (POW_255, (U256::one() << 127) + (U256::one() << 64) - 1),
+        // both wide: the quotient digit estimated as 2, one too large, and corrected
+        (join(NORMALIZED, 0), join(NORMALIZED >> 1, NORMALIZED - 1)),
     ]
 }
 

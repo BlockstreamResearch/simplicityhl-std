@@ -2,19 +2,11 @@ use primitive_types::U256;
 
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::PrunedBranch;
-use crate::u256::support::{POW_255, halves, pairs, values};
+use crate::u256::support::{halves, pairs, values};
 use crate::uint::check::{accepted, check_all, rejected};
+use crate::uint::wrong::wrong_flagged;
 
-use super::case::{self, CARRY, Flagged, NO_CARRY, add_reference};
-
-/// The result with each part wrong in turn: both ends of the value, and the flag.
-fn wrong_flagged((flag, value): Flagged) -> [Flagged; 3] {
-    [
-        (flag, value ^ U256::one()),
-        (flag, value ^ POW_255),
-        (!flag, value),
-    ]
-}
+use super::case::{self, CARRY, NO_CARRY, add_reference};
 
 // 0. add_256_carry
 

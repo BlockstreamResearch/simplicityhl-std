@@ -2,32 +2,13 @@ use primitive_types::U256;
 
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::PrunedBranch;
-use crate::u256::support::{POW_255, bit, halves, join, pairs, values, words};
+use crate::u256::support::{POW_255, halves, join, pairs, values, words};
 use crate::uint::check::{accepted, check_all, rejected};
+use crate::uint::wrong::{wrong_flagged, wrong_wide};
 
 use super::case::{
-    self, BORROW, Flagged, NO_BORROW, Wide, Wide640, mul_512_128_reference, mul_wide, sub_reference,
+    self, BORROW, NO_BORROW, Wide640, mul_512_128_reference, mul_wide, sub_reference,
 };
-
-/// The result with each part wrong in turn: both ends of the value, and the flag.
-fn wrong_flagged((flag, value): Flagged) -> [Flagged; 3] {
-    [
-        (flag, value ^ U256::one()),
-        (flag, value ^ POW_255),
-        (!flag, value),
-    ]
-}
-
-/// The result with both ends of each half wrong in turn. The contract checks only the low
-/// `high_bits` of the high half.
-fn wrong_wide((high, low): Wide, high_bits: u32) -> [Wide; 4] {
-    [
-        (high ^ U256::one(), low),
-        (high ^ bit(high_bits - 1), low),
-        (high, low ^ U256::one()),
-        (high, low ^ POW_255),
-    ]
-}
 
 fn wrong_640((top, middle, low): Wide640) -> [Wide640; 6] {
     [

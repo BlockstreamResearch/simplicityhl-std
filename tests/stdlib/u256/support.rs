@@ -1,7 +1,5 @@
 use primitive_types::U256;
 
-use simplex::fuzz::proptest::option;
-use simplex::fuzz::proptest::prelude::any;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
 use crate::common::u256_wrapper::U256Wrapper;
@@ -51,10 +49,6 @@ pub fn join(high: u128, low: u128) -> U256 {
     (U256::from(high) << 128) | U256::from(low)
 }
 
-pub fn bit(index: u32) -> U256 {
-    U256::one() << index as usize
-}
-
 pub fn arb_u256() -> BoxedStrategy<U256> {
     U256Wrapper::arb_any().prop_map(|value| value.0).boxed()
 }
@@ -77,34 +71,4 @@ pub fn arb_arith(op: Arith, domain: Domain) -> BoxedStrategy<(U256, U256)> {
     op.inputs::<U256Wrapper>(domain)
         .prop_map(|(a, b)| (a.0, b.0))
         .boxed()
-}
-
-/// Which part of a `(flag, value)` result to get wrong: a bit of the value, or the flag.
-pub fn arb_flagged_error() -> impl Strategy<Value = Option<u32>> {
-    option::of(0..U256Wrapper::BITS)
-}
-
-pub fn wrong_flagged((flag, value): (bool, U256), error: Option<u32>) -> (bool, U256) {
-    match error {
-        Some(index) => (flag, value ^ bit(index)),
-        None => (!flag, value),
-    }
-}
-
-/// Which bit of a `(high, low)` result to flip: in the high half, and its position.
-pub fn arb_wide_error() -> impl Strategy<Value = (bool, u32)> {
-    (any::<bool>(), 0..U256Wrapper::BITS)
-}
-
-/// The contract checks only the low `high_bits` of the high half.
-pub fn wrong_wide(
-    (high, low): (U256, U256),
-    (in_high, index): (bool, u32),
-    high_bits: u32,
-) -> (U256, U256) {
-    if in_high {
-        (high ^ bit(index % high_bits), low)
-    } else {
-        (high, low ^ bit(index))
-    }
 }

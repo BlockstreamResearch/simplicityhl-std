@@ -114,19 +114,20 @@ pub fn missing_expected<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp, operands: 
 ///     and: and_128, or: or_128, eq: eq_128,
 ///     left_shift: left_shift_128, right_shift: right_shift_128,
 /// );
-/// crate::bit_tests!(u256 as U256Wrapper;
+/// crate::bit_tests!(u256 as crate::common::u256_wrapper::U256Wrapper;
 ///     and: and_256, or: or_256,
 ///     left_shift: left_shift_256, right_shift: right_shift_256,
 /// );
 /// ```
 ///
 /// The test program must live at `simplicityhl_std::artifacts::tests::<width>::bit`, with the
-/// operations in [`BitOp`] order and an `expected: Option<width>` / `expected_bool: bool`
-/// witness. A width with no Rust type of its own names the type it is passed as: `u2 as u8`.
+/// operations at their [`BitOp`] index and an `expected: Option<width>` witness, plus
+/// `expected_bool: bool` if it has `eq`. A width with no Rust type of its own names the type
+/// it is passed as: `u2 as u8`. A width whose library has no `eq` (u256) leaves it out of the
+/// invocation and its index unused in the program.
 ///
-/// A width past 255 bits (u256) leaves out `eq`: its program has no `eq` and no
-/// `expected_bool`, dispatches `and`, `or`, `left_shift`, `right_shift` as `0..=3`, and a `u8`
-/// shift amount never reaches its width, so it has no `shift_by_width_or_more`.
+/// Shifts take a `u8` amount, so u256 has no shift past its width and gets no
+/// `shift_by_width_or_more`.
 ///
 /// `exhaustive` stamps no fuzz tests: the unit tests check every pair of operands, 2^(2 * bits)
 /// of them, so only widths up to `uint::check::EXHAUSTIVE_BITS` compile with it. Other widths
@@ -135,8 +136,7 @@ pub fn missing_expected<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp, operands: 
 /// # Extending
 ///
 /// - **A new width:** add its name to `uint::num::bits_of`, create `tests/stdlib/<width>/bit.rs`
-///   with its line and declare `mod bit;` in the width's `mod.rs`. Shifts take a `u8` amount,
-///   so a width past 255 bits has no shift past its width: it uses the form without `eq`.
+///   with its line and declare `mod bit;` in the width's `mod.rs`.
 /// - **A new operation in the test program** (say `xor`): add a [`BitOp`] variant whose
 ///   discriminant is its `is_selected(<index>, ..)`, with its reference in `BitOp::apply`
 ///   and its result width in `BitOp::result_bits`. Then add `xor: $xor:ident` to the pattern
@@ -148,7 +148,7 @@ macro_rules! bit_tests {
     ($w:ident; $($rest:tt)*) => {
         $crate::bit_tests!(@expand $w as $w, fuzzed; $($rest)*);
     };
-    ($w:ident as $t:ident, exhaustive; $($rest:tt)*) => {
+    ($w:ident as $t:ty, exhaustive; $($rest:tt)*) => {
         $crate::bit_tests!(@expand $w as $t, exhaustive; $($rest)*);
     };
     ($w:ident as $t:ty; $($rest:tt)*) => {
@@ -156,7 +156,7 @@ macro_rules! bit_tests {
     };
     (
         @expand $w:ident as $t:ty, $mode:ident;
-        and: $and:ident, or: $or:ident, eq: $eq:ident
+        and: $and:ident, or: $or:ident $(, eq: $eq:ident)?
         $(, left_shift: $left_shift:ident, right_shift: $right_shift:ident)? $(,)?
     ) => {
         use simplicityhl_std::artifacts::tests::$w::bit::BitProgram;
@@ -170,14 +170,15 @@ macro_rules! bit_tests {
         }
 
         impl Case {
-            fn witness(op: BitOp, a: $t, b: $t, expected: Option<$t>, expected_bool: bool) -> Self {
+            #[allow(clippy::useless_conversion, unused_variables)]
+            fn witness(op: BitOp, a: $t, b: $t, expected: Option<$t>, equal: bool) -> Self {
                 Case {
                     witness: BitWitness {
                         function_index: op as u8,
-                        first_arg: a,
-                        second_arg: b,
-                        expected,
-                        expected_bool,
+                        first_arg: a.into(),
+                        second_arg: b.into(),
+                        expected: expected.map(Into::into),
+                        $(expected_bool: $crate::bit_tests!(@with $eq, equal),)?
                     },
                 }
             }
@@ -204,7 +205,7 @@ macro_rules! bit_tests {
 
             fn new(op: BitOp, a: $t, b: $t, expected: $t) -> Self {
                 match op {
-                    BitOp::Eq => Self::witness(op, a, b, None, expected == 1),
+                    BitOp::Eq => Self::witness(op, a, b, None, expected == <$t>::from(1u8)),
                     _ => Self::witness(op, a, b, Some(expected), false),
                 }
             }
@@ -228,129 +229,27 @@ macro_rules! bit_tests {
                 rejects_wrong_expected => rejects_wrong_expected(),
             ];
         );
-        $crate::bit_tests!(@op $mode, $t, $eq, Eq;
-            unit: [matches_reference, rejects_wrong_expected];
-            fuzz: [
-                matches_reference      => matches_reference(),
-                equal_operands         => equal_operands(),
-                one_bit_apart          => one_bit_apart(),
-                rejects_wrong_expected => rejects_wrong_expected(),
-            ];
-        );
         $(
-            const _: () = assert!(
-                <Case as $crate::uint::bit::case::BitCase>::BITS <= u8::MAX as u32,
-                "shifts take a u8 amount, so `shift_by_width_or_more` cannot reach this width",
-            );
-
-            $crate::bit_tests!(@op $mode, $t, $left_shift, LeftShift;
-                unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
+            $crate::bit_tests!(@op $mode, $t, $eq, Eq;
+                unit: [matches_reference, rejects_wrong_expected];
                 fuzz: [
                     matches_reference      => matches_reference(),
-                    within_width           => within_width(),
-                    by_zero                => by_zero(),
-                    shift_by_width_or_more => shift_by_width_or_more(),
-                    rejects_wrong_expected => rejects_wrong_expected(),
-                ];
-            );
-            $crate::bit_tests!(@op $mode, $t, $right_shift, RightShift;
-                unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
-                fuzz: [
-                    matches_reference      => matches_reference(),
-                    within_width           => within_width(),
-                    by_zero                => by_zero(),
-                    shift_by_width_or_more => shift_by_width_or_more(),
+                    equal_operands         => equal_operands(),
+                    one_bit_apart          => one_bit_apart(),
                     rejects_wrong_expected => rejects_wrong_expected(),
                 ];
             );
         )?
+        $(
+            $crate::bit_tests!(@shift $w, $mode, $t, $left_shift, LeftShift);
+            $crate::bit_tests!(@shift $w, $mode, $t, $right_shift, RightShift);
+        )?
     };
-    (
-        @expand $w:ident as $t:ty, $mode:ident;
-        and: $and:ident, or: $or:ident,
-        left_shift: $left_shift:ident, right_shift: $right_shift:ident $(,)?
-    ) => {
-        use simplicityhl_std::artifacts::tests::$w::bit::BitProgram;
-        use simplicityhl_std::artifacts::tests::$w::bit::derived_bit::{BitArguments, BitWitness};
-
-        use $crate::uint::bit::case::BitOp;
-
-        #[derive(Clone, Debug)]
-        pub struct Case {
-            witness: BitWitness,
-        }
-
-        impl Case {
-            /// The program has no `eq` and no `expected_bool`, so the shifts move down to `2`
-            /// and `3`.
-            fn witness(op: BitOp, a: $t, b: $t, expected: Option<$t>) -> Self {
-                let function_index = match op {
-                    BitOp::And => 0,
-                    BitOp::Or => 1,
-                    BitOp::LeftShift => 2,
-                    BitOp::RightShift => 3,
-                    BitOp::Eq => panic!("{} has no `eq`", stringify!($w)),
-                };
-
-                Case {
-                    witness: BitWitness {
-                        function_index,
-                        first_arg: a.into(),
-                        second_arg: b.into(),
-                        expected: expected.map(Into::into),
-                    },
-                }
-            }
-        }
-
-        impl $crate::common::case::DispatchCase for Case {
-            type Program = BitProgram;
-
-            const PROGRAM_NAME: &'static str = concat!(stringify!($w), "::bit");
-
-            fn arguments() -> BitArguments {
-                BitArguments {}
-            }
-
-            fn into_witness(self) -> BitWitness {
-                self.witness
-            }
-        }
-
-        impl $crate::uint::bit::case::BitCase for Case {
-            type Uint = $t;
-
-            const BITS: u32 = $crate::uint::num::bits_of(stringify!($w));
-
-            fn new(op: BitOp, a: $t, b: $t, expected: $t) -> Self {
-                Self::witness(op, a, b, Some(expected))
-            }
-
-            fn without_expected(op: BitOp, a: $t, b: $t) -> Self {
-                Self::witness(op, a, b, None)
-            }
-        }
-
-        const _: () = assert!(
-            <Case as $crate::uint::bit::case::BitCase>::BITS > u8::MAX as u32,
-            "a width that a u8 shift can pass keeps `eq` and `shift_by_width_or_more`",
-        );
-
-        $crate::bit_tests!(@op $mode, $t, $and, And;
-            unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
-            fuzz: [
-                matches_reference      => matches_reference(),
-                rejects_wrong_expected => rejects_wrong_expected(),
-            ];
-        );
-        $crate::bit_tests!(@op $mode, $t, $or, Or;
-            unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
-            fuzz: [
-                matches_reference      => matches_reference(),
-                rejects_wrong_expected => rejects_wrong_expected(),
-            ];
-        );
-        $crate::bit_tests!(@op $mode, $t, $left_shift, LeftShift;
+    (@with $present:ident, $value:expr) => {
+        $value
+    };
+    (@shift u256, $mode:ident, $t:ty, $name:ident, $op:ident) => {
+        $crate::bit_tests!(@op $mode, $t, $name, $op;
             unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
             fuzz: [
                 matches_reference      => matches_reference(),
@@ -359,12 +258,15 @@ macro_rules! bit_tests {
                 rejects_wrong_expected => rejects_wrong_expected(),
             ];
         );
-        $crate::bit_tests!(@op $mode, $t, $right_shift, RightShift;
+    };
+    (@shift $w:ident, $mode:ident, $t:ty, $name:ident, $op:ident) => {
+        $crate::bit_tests!(@op $mode, $t, $name, $op;
             unit: [matches_reference, rejects_wrong_expected, rejects_missing_expected];
             fuzz: [
                 matches_reference      => matches_reference(),
                 within_width           => within_width(),
                 by_zero                => by_zero(),
+                shift_by_width_or_more => shift_by_width_or_more(),
                 rejects_wrong_expected => rejects_wrong_expected(),
             ];
         );

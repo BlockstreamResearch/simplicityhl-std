@@ -5,10 +5,9 @@ use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
-use crate::u256::support::{
-    POW_128, arb_non_zero_u256, arb_range, arb_u256, arb_wide_error, bit, join, wrong_wide,
-};
+use crate::u256::support::{POW_128, arb_non_zero_u256, arb_range, arb_u256, join};
 use crate::uint::num::UintFuzz;
+use crate::uint::wrong::{arb_wide_error, flip, wrong_wide_at};
 
 use super::case::{self, NORMALIZED, div_mod_u128, normalizer_reference};
 
@@ -77,13 +76,13 @@ fn div_mod_256_64_rejects_div_by_zero(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn div_mod_256_64_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u64::arb_non_zero(), arb_wide_error());
+    let inputs = (arb_u256(), u64::arb_non_zero(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, (in_quotient, index))| {
         let (quotient, remainder) = a.div_mod(U256::from(b));
         let remainder = remainder.low_u64();
         let wrong = if in_quotient {
-            (quotient ^ bit(index), remainder)
+            (flip(quotient, index), remainder)
         } else {
             (quotient, remainder ^ (1 << (index % u64::BITS)))
         };
@@ -122,12 +121,16 @@ fn algorithm_d_256_128_rejects_narrow_divisor(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn algorithm_d_256_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u128::arb_from(U64_MAX + 1), arb_wide_error());
+    let inputs = (
+        arb_u256(),
+        u128::arb_from(U64_MAX + 1),
+        arb_wide_error::<U256>(),
+    );
 
     rejects(&context, inputs, |(a, b, (in_quotient, index))| {
         let (quotient, remainder) = div_mod_u128(a, b);
         let wrong = if in_quotient {
-            (quotient ^ bit(index), remainder)
+            (flip(quotient, index), remainder)
         } else {
             (quotient, remainder ^ (1 << (index % u128::BITS)))
         };
@@ -162,12 +165,12 @@ fn div_mod_256_128_rejects_div_by_zero(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn div_mod_256_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), u128::arb_non_zero(), arb_wide_error());
+    let inputs = (arb_u256(), u128::arb_non_zero(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, (in_quotient, index))| {
         let (quotient, remainder) = div_mod_u128(a, b);
         let wrong = if in_quotient {
-            (quotient ^ bit(index), remainder)
+            (flip(quotient, index), remainder)
         } else {
             (quotient, remainder ^ (1 << (index % u128::BITS)))
         };
@@ -264,14 +267,45 @@ fn div_mod_256_b_is_u256(context: TestContext<FuzzMode>) {
     });
 }
 
-/// A normalized divisor (`b >= 2^255`) whose low half is non-zero, so the quotient digit is
-/// estimated one too large and corrected.
+/// A normalized divisor (`b >= 2^255`) and `a > b` with a higher high half: the normalizer is
+/// `1` and the quotient `1`, estimated exactly.
 #[simplex::fuzz]
 fn div_mod_256_normalized_divisor(context: TestContext<FuzzMode>) {
-    let inputs = (arb_range(U256::one() << 255, U256::MAX), arb_u256());
+    let inputs = u128::arb_range(NORMALIZED, u128::MAX - 1).prop_flat_map(|b_high| {
+        (
+            u128::arb_from(b_high + 1),
+            u128::arb_any(),
+            Just(b_high),
+            u128::arb_any(),
+        )
+    });
 
-    accepts(&context, inputs, |(b, a)| {
-        case::div_mod_256_reference(a, b | U256::one())
+    accepts(&context, inputs, |(a_high, a_low, b_high, b_low)| {
+        case::div_mod_256_reference(join(a_high, a_low), join(b_high, b_low))
+    });
+}
+
+/// `b_high` in `2^126..2^127`, so the normalizer is `2`, and `a = (2 * b_high, a_low)` with
+/// `a_low < min(2^127, 2 * b_low)`: the quotient digit is estimated as `2`, one too large, and
+/// corrected to `1`.
+#[simplex::fuzz]
+fn div_mod_256_quotient_digit_corrected(context: TestContext<FuzzMode>) {
+    let inputs = (
+        u128::arb_range(NORMALIZED >> 1, NORMALIZED - 1),
+        u128::arb_range(1, NORMALIZED - 1),
+    )
+        .prop_flat_map(|(b_high, b_low)| {
+            let a_low = u128::arb_range(0, (2 * b_low).min(NORMALIZED) - 1);
+
+            (Just(b_high), Just(b_low), a_low)
+        });
+
+    accepts(&context, inputs, |(b_high, b_low, a_low)| {
+        case::div_mod_256(
+            join(2 * b_high, a_low),
+            join(b_high, b_low),
+            (U256::one(), join(b_high, a_low) - U256::from(b_low)),
+        )
     });
 }
 
@@ -282,9 +316,9 @@ fn div_mod_256_rejects_div_by_zero(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn div_mod_256_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (arb_u256(), arb_non_zero_u256(), arb_wide_error());
+    let inputs = (arb_u256(), arb_non_zero_u256(), arb_wide_error::<U256>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::div_mod_256(a, b, wrong_wide(a.div_mod(b), error, 256))
+        case::div_mod_256(a, b, wrong_wide_at(a.div_mod(b), error, 256))
     });
 }
