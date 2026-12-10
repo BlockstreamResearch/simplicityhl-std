@@ -1,6 +1,7 @@
 use primitive_types::U256;
 use rand::Rng;
 
+use simplex::either::Either;
 use simplex::program::Program;
 
 use simplex::simplicityhl::elements::AssetEntropy;
@@ -35,6 +36,9 @@ pub struct ConfidentialAmount {
 }
 
 pub type ConfidentialAsset = (ConfidentialAssetId, ConfidentialAmount);
+
+pub type Confidential1 = (u8, [u8; 32]);
+pub type Amount1 = Either<Confidential1, u64>;
 
 pub fn create_utxos(
     context: &simplex::TestContext,
@@ -251,7 +255,7 @@ pub fn generate_different_amounts() -> (u64, u64) {
     (some_u, other_u)
 }
 
-pub fn generate_random_confidential() -> (u8, [u8; 32]) {
+pub fn generate_random_confidential() -> Confidential1 {
     let parity_bit = rand::thread_rng().gen_range(0..=1);
     let asset = generate_u256(U256::zero(), U256::MAX).to_big_endian();
 
