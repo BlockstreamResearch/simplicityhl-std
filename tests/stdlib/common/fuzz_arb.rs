@@ -6,10 +6,10 @@ use simplex::fuzz::proptest::prelude::any;
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
+use crate::common::confidential::{Amount1, Confidential1};
 use crate::common::numerics::{U256, Uint};
 use crate::common::u256_wrapper::U256Wrapper;
 use crate::common::uint::TestUint;
-use crate::common::utxo_helper::{Amount1, Confidential1};
 
 /// Two different values.
 pub fn arb_distinct<T: PartialEq + Debug>(

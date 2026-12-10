@@ -5,8 +5,8 @@ use simplicityhl_std::artifacts::tests::asserts::derived_asserts::{
 };
 
 use crate::common::case::DispatchCase;
+use crate::common::confidential::{Amount1, Confidential1};
 use crate::common::numerics::U256;
-use crate::common::utxo_helper::{Amount1, Confidential1};
 
 #[derive(Clone, Copy)]
 enum FunctionToTest {
