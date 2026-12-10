@@ -1,4 +1,3 @@
-use simplex::fuzz::proptest::option;
 use simplex::fuzz::proptest::prelude::{Just, any};
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
@@ -6,40 +5,15 @@ use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
 use crate::uint::num::UintFuzz;
+use crate::uint::wrong::{arb_flagged_error, arb_wide_error, wrong_flagged_at, wrong_wide_at};
 
 use super::case::{
-    self, BORROW, CARRY, Flagged, NO_BORROW, NO_CARRY, NORMALIZED, Wide, add_reference, join,
-    sub_reference,
+    self, BORROW, CARRY, NO_BORROW, NO_CARRY, NORMALIZED, add_reference, join, sub_reference,
 };
 
 /// A u128 with a non-zero high word.
 fn arb_wide_u128() -> BoxedStrategy<u128> {
     u128::arb_range(1 << 64, u128::MAX)
-}
-
-/// Which part of a [`Flagged`] result to get wrong: a bit of the value, or the flag.
-fn arb_flagged_error() -> impl Strategy<Value = Option<u32>> {
-    option::of(0..u128::BITS)
-}
-
-fn wrong_flagged((flag, value): Flagged, error: Option<u32>) -> Flagged {
-    match error {
-        Some(bit) => (flag, value ^ (1 << bit)),
-        None => (!flag, value),
-    }
-}
-
-/// Which bit of a [`Wide`] result to flip: in the high half, and its position.
-fn arb_wide_error() -> impl Strategy<Value = (bool, u32)> {
-    (any::<bool>(), 0..u128::BITS)
-}
-
-fn wrong_wide((high, low): Wide, (in_high, bit): (bool, u32)) -> Wide {
-    if in_high {
-        (high ^ (1 << bit), low)
-    } else {
-        (high, low ^ (1 << bit))
-    }
 }
 
 fn arb_equal_top_digits() -> impl Strategy<Value = ((u64, u64, u64), (u64, u64))> {
@@ -78,10 +52,14 @@ fn add_128_carry_overflows(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn add_128_carry_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u128::arb_any(), arb_flagged_error());
+    let inputs = (
+        u128::arb_any(),
+        u128::arb_any(),
+        arb_flagged_error::<u128>(),
+    );
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::add_128_carry(a, b, wrong_flagged(add_reference(NO_CARRY, a, b), error))
+        case::add_128_carry(a, b, wrong_flagged_at(add_reference(NO_CARRY, a, b), error))
     });
 }
 
@@ -103,12 +81,12 @@ fn add_128_64_carry_overflows(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn add_128_64_carry_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u64::arb_any(), arb_flagged_error());
+    let inputs = (u128::arb_any(), u64::arb_any(), arb_flagged_error::<u128>());
 
     rejects(&context, inputs, |(a, b, error)| {
         let expected = add_reference(NO_CARRY, a, u128::from(b));
 
-        case::add_128_64_carry(a, b, wrong_flagged(expected, error))
+        case::add_128_64_carry(a, b, wrong_flagged_at(expected, error))
     });
 }
 
@@ -137,7 +115,7 @@ fn full_add_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
         any::<bool>(),
         u128::arb_any(),
         u128::arb_any(),
-        arb_flagged_error(),
+        arb_flagged_error::<u128>(),
     );
 
     rejects(&context, inputs, |(carry, a, b, error)| {
@@ -145,7 +123,7 @@ fn full_add_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
             carry,
             a,
             b,
-            wrong_flagged(add_reference(carry, a, b), error),
+            wrong_flagged_at(add_reference(carry, a, b), error),
         )
     });
 }
@@ -203,10 +181,18 @@ fn sub_128_borrow_underflows(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn sub_128_borrow_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u128::arb_any(), arb_flagged_error());
+    let inputs = (
+        u128::arb_any(),
+        u128::arb_any(),
+        arb_flagged_error::<u128>(),
+    );
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::sub_128_borrow(a, b, wrong_flagged(sub_reference(NO_BORROW, a, b), error))
+        case::sub_128_borrow(
+            a,
+            b,
+            wrong_flagged_at(sub_reference(NO_BORROW, a, b), error),
+        )
     });
 }
 
@@ -243,7 +229,7 @@ fn full_sub_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
         any::<bool>(),
         u128::arb_any(),
         u128::arb_any(),
-        arb_flagged_error(),
+        arb_flagged_error::<u128>(),
     );
 
     rejects(&context, inputs, |(borrow, a, b, error)| {
@@ -251,7 +237,7 @@ fn full_sub_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
             borrow,
             a,
             b,
-            wrong_flagged(sub_reference(borrow, a, b), error),
+            wrong_flagged_at(sub_reference(borrow, a, b), error),
         )
     });
 }
@@ -274,10 +260,10 @@ fn mul_128_wide_matches_reference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn mul_128_wide_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u128::arb_any(), arb_wide_error());
+    let inputs = (u128::arb_any(), u128::arb_any(), arb_wide_error::<u128>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::mul_128_wide(a, b, wrong_wide(a.mul_wide(b), error))
+        case::mul_128_wide(a, b, wrong_wide_at(a.mul_wide(b), error, u128::BITS))
     });
 }
 
@@ -292,10 +278,14 @@ fn mul_128_64_wide_matches_reference(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn mul_128_64_wide_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u64::arb_any(), arb_wide_error());
+    let inputs = (u128::arb_any(), u64::arb_any(), arb_wide_error::<u128>());
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::mul_128_64_wide(a, b, wrong_wide(a.mul_wide(u128::from(b)), error))
+        case::mul_128_64_wide(
+            a,
+            b,
+            wrong_wide_at(a.mul_wide(u128::from(b)), error, u128::BITS),
+        )
     });
 }
 
@@ -413,7 +403,11 @@ fn div_mod_128_64_rejects_div_by_zero(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn div_mod_128_64_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u64::arb_non_zero(), arb_wide_error());
+    let inputs = (
+        u128::arb_any(),
+        u64::arb_non_zero(),
+        arb_wide_error::<u128>(),
+    );
 
     rejects(&context, inputs, |(a, b, (in_quotient, bit))| {
         let (quotient, remainder) = (a / u128::from(b), (a % u128::from(b)) as u64);
@@ -522,9 +516,13 @@ fn div_mod_128_rejects_div_by_zero(context: TestContext<FuzzMode>) {
 
 #[simplex::fuzz]
 fn div_mod_128_rejects_wrong_result(context: TestContext<FuzzMode>) {
-    let inputs = (u128::arb_any(), u128::arb_non_zero(), arb_wide_error());
+    let inputs = (
+        u128::arb_any(),
+        u128::arb_non_zero(),
+        arb_wide_error::<u128>(),
+    );
 
     rejects(&context, inputs, |(a, b, error)| {
-        case::div_mod_128(a, b, wrong_wide((a / b, a % b), error))
+        case::div_mod_128(a, b, wrong_wide_at((a / b, a % b), error, u128::BITS))
     });
 }

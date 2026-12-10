@@ -58,7 +58,8 @@ pub fn by_zero<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T) -> C {
 /// ```
 ///
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live at
-/// `simplicityhl_std::artifacts::tests::<width>::mul_div`.
+/// `simplicityhl_std::artifacts::tests::<width>::mul_div`. A width with no Rust type of its
+/// own names the type it is passed as: `u256 as U256Wrapper`.
 ///
 /// # Extending
 ///
@@ -72,9 +73,12 @@ pub fn by_zero<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T) -> C {
 ///   without the guard under test, as in `overflows`, so nothing else can reject.
 #[macro_export]
 macro_rules! mul_div_tests {
-    ($t:ident) => {
-        use simplicityhl_std::artifacts::tests::$t::mul_div::MulDivProgram;
-        use simplicityhl_std::artifacts::tests::$t::mul_div::derived_mul_div::{
+    ($w:ident) => {
+        $crate::mul_div_tests!($w as $w);
+    };
+    ($w:ident as $t:ty) => {
+        use simplicityhl_std::artifacts::tests::$w::mul_div::MulDivProgram;
+        use simplicityhl_std::artifacts::tests::$w::mul_div::derived_mul_div::{
             MulDivArguments, MulDivWitness,
         };
 
@@ -86,7 +90,7 @@ macro_rules! mul_div_tests {
         impl $crate::common::case::DispatchCase for Case {
             type Program = MulDivProgram;
 
-            const PROGRAM_NAME: &'static str = concat!(stringify!($t), "::mul_div");
+            const PROGRAM_NAME: &'static str = concat!(stringify!($w), "::mul_div");
 
             fn arguments() -> MulDivArguments {
                 MulDivArguments {}
@@ -100,14 +104,15 @@ macro_rules! mul_div_tests {
         impl $crate::uint::mul_div::case::MulDivCase for Case {
             type Uint = $t;
 
+            #[allow(clippy::useless_conversion)]
             fn new(a: $t, b: $t, c: $t, expected: $t) -> Self {
                 Case {
                     witness: MulDivWitness {
                         function_index: $crate::uint::mul_div::case::MUL_DIV_INDEX,
-                        first_arg: a,
-                        second_arg: b,
-                        third_arg: c,
-                        expected: Some(expected),
+                        first_arg: a.into(),
+                        second_arg: b.into(),
+                        third_arg: c.into(),
+                        expected: Some(expected.into()),
                     },
                 }
             }

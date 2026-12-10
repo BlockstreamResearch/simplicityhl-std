@@ -56,14 +56,14 @@ macro_rules! convert_tests {
     ($w:ident; $($rest:tt)*) => {
         $crate::convert_tests!(@expand $w as $w, fuzzed; $($rest)*);
     };
-    ($w:ident as $t:ident; $($rest:tt)*) => {
+    ($w:ident as $t:ty; $($rest:tt)*) => {
         $crate::convert_tests!(@expand $w as $t, fuzzed; $($rest)*);
     };
-    ($w:ident as $t:ident, exhaustive; $($rest:tt)*) => {
+    ($w:ident as $t:ty, exhaustive; $($rest:tt)*) => {
         $crate::convert_tests!(@expand $w as $t, exhaustive; $($rest)*);
     };
     (
-        @expand $w:ident as $t:ident, $mode:ident;
+        @expand $w:ident as $t:ty, $mode:ident;
         lossless: [$($lossless:ident),* $(,)?];
         narrowing: [$($narrowing:ident => $target:ident),* $(,)?];
     ) => {
@@ -104,12 +104,13 @@ macro_rules! convert_tests {
 
             const SOURCE_BITS: u32 = $crate::uint::num::bits_of(stringify!($w));
 
+            #[allow(clippy::useless_conversion)]
             fn new(a: $t, expected: $t) -> Self {
                 Conversion {
                     witness: ConvertWitness {
                         function_index: INDEX,
-                        first_arg: a,
-                        expected: $crate::common::numerics::u256(u128::from(expected)),
+                        first_arg: a.into(),
+                        expected: primitive_types::U256::from(expected).to_big_endian(),
                     },
                 }
             }
@@ -150,10 +151,10 @@ macro_rules! convert_tests {
             }
         )*
     };
-    (@stamp fuzzed, $t:ident; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
+    (@stamp fuzzed, $t:ty; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
         $crate::stamp_uint_tests!($t, convert; unit: [$($unit)*]; fuzz: [$($fuzz)*];);
     };
-    (@stamp exhaustive, $t:ident; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
+    (@stamp exhaustive, $t:ty; unit: [$($unit:tt)*]; fuzz: [$($fuzz:tt)*];) => {
         const _: () = assert!(
             <Case as $crate::uint::convert::case::ConvertCase>::SOURCE_BITS
                 <= $crate::uint::check::EXHAUSTIVE_BITS,

@@ -1,16 +1,12 @@
 use simplex::fuzz::proptest::prelude::any;
-use std::fmt::Debug;
-use std::ops::{BitXor, Shl};
 
-use simplex::fuzz::proptest::prop_oneof;
-use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
+use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::{FuzzMode, TestContext};
 
 use crate::asserts::case;
-use crate::common::fuzz::{accepts, rejects};
+use crate::common::fuzz::{accepts, arb_distinct, arb_distinct_near, rejects};
 use crate::common::numerics::{U256, Uint};
 use crate::common::u256_wrapper::U256Wrapper;
-use crate::common::uint::TestUint;
 
 fn arb_u1() -> impl Strategy<Value = u8> {
     any::<bool>().prop_map(u8::from)
@@ -46,26 +42,6 @@ fn arb_u256() -> impl Strategy<Value = U256> {
 
 fn arb_u256_int() -> impl Strategy<Value = U256Wrapper> {
     arb_u256().prop_map(|bytes| U256Wrapper(Uint::from_big_endian(&bytes)))
-}
-
-fn arb_distinct<T: PartialEq + Debug>(
-    values: impl Strategy<Value = T> + 'static,
-) -> impl Strategy<Value = (T, T)> {
-    let values: BoxedStrategy<T> = values.boxed();
-
-    (values.clone(), values).prop_filter("distinct values", |(a, b)| a != b)
-}
-
-fn arb_distinct_near<T>(values: impl Strategy<Value = T> + 'static) -> impl Strategy<Value = (T, T)>
-where
-    T: TestUint + Shl<Output = T> + BitXor<Output = T> + From<u8> + PartialEq + Debug + 'static,
-{
-    let values: BoxedStrategy<T> = values.boxed();
-
-    prop_oneof![
-        arb_distinct(values.clone()),
-        (values, 0..T::BITS).prop_map(|(a, bit)| (a, a ^ (T::ONE << T::from(bit as u8)))),
-    ]
 }
 
 // 0. assert_eq_1
