@@ -476,6 +476,27 @@
     "description": "Return the logical XOR of the two given values."
   },
   {
+    "simplicityhl_name": "eq_confidential1",
+    "section": "Compare",
+    "input_type": "Confidential1, Confidential1",
+    "output_type": "bool",
+    "description": "Check if two `Confidential1` values are equal."
+  },
+  {
+    "simplicityhl_name": "eq_amount1",
+    "section": "Compare",
+    "input_type": "Amount1, Amount1",
+    "output_type": "bool",
+    "description": "Check if two `Amount1` values are equal."
+  },
+  {
+    "simplicityhl_name": "eq_token_amount1",
+    "section": "Compare",
+    "input_type": "TokenAmount1, TokenAmount1",
+    "output_type": "bool",
+    "description": "Check if two `TokenAmount1` values are equal."
+  },
+  {
     "simplicityhl_name": "kind_of_issuance",
     "section": "Issuance getters",
     "input_type": "u32",
