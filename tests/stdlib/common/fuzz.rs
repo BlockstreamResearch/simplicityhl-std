@@ -76,14 +76,7 @@ pub fn rejects<C, T>(
     C: DispatchCase,
     T: Debug + 'static,
 {
-    run(
-        context,
-        FuzzConfig::default(),
-        inputs,
-        build,
-        |_| Expect::Reject,
-        true,
-    );
+    rejects_with(context, FuzzConfig::default(), inputs, build);
 }
 
 /// [`accepts`] set up by `config`.
@@ -97,6 +90,19 @@ pub fn accepts_with<C, T>(
     T: Debug + 'static,
 {
     run(context, config, inputs, build, |_| Expect::Accept, false);
+}
+
+/// [`rejects`] set up by `config`.
+pub fn rejects_with<C, T>(
+    context: &TestContext<FuzzMode>,
+    config: FuzzConfig<C>,
+    inputs: impl Strategy<Value = T> + 'static,
+    build: impl Fn(T) -> C + 'static,
+) where
+    C: DispatchCase,
+    T: Debug + 'static,
+{
+    run(context, config, inputs, build, |_| Expect::Reject, true);
 }
 
 /// Runs the cases set up by `config`. `spec` decides from each case whether the contract
