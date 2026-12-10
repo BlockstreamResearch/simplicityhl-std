@@ -1,6 +1,8 @@
 use std::fmt::Debug;
+use std::ops::{BitXor, Shl};
 
-use simplex::fuzz::proptest::strategy::Strategy;
+use simplex::fuzz::proptest::prop_oneof;
+use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 use simplex::fuzz::{Expect, FuzzCase, FuzzProgramValues, Mutations, Scenario};
 use simplex::program::ProgramSchema;
 use simplex::simplicityhl::Arguments;
@@ -8,6 +10,7 @@ use simplex::transaction::FinalTransaction;
 use simplex::{FuzzMode, TestContext};
 
 use crate::common::case::DispatchCase;
+use crate::common::uint::TestUint;
 
 const DEFAULT_SPENT_INPUT: usize = 0;
 
@@ -153,4 +156,28 @@ fn run<C, T>(
     }
 
     engine.run();
+}
+
+/// Two different values.
+pub fn arb_distinct<T: PartialEq + Debug>(
+    values: impl Strategy<Value = T> + 'static,
+) -> impl Strategy<Value = (T, T)> {
+    let values: BoxedStrategy<T> = values.boxed();
+
+    (values.clone(), values).prop_filter("distinct values", |(a, b)| a != b)
+}
+
+/// Two different values, half of the time one bit apart, the closest that unequal values get.
+pub fn arb_distinct_near<T>(
+    values: impl Strategy<Value = T> + 'static,
+) -> impl Strategy<Value = (T, T)>
+where
+    T: TestUint + Shl<u32, Output = T> + BitXor<Output = T> + Debug + 'static,
+{
+    let values: BoxedStrategy<T> = values.boxed();
+
+    prop_oneof![
+        arb_distinct(values.clone()),
+        (values, 0..T::BITS).prop_map(|(a, bit)| (a, a ^ (T::ONE << bit))),
+    ]
 }
