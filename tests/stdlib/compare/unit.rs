@@ -5,6 +5,17 @@ use crate::common::core::Expect::AssertFailed;
 use crate::common::numerics::U256;
 use crate::compare::case;
 
+fn first_byte_differs(value: u8) -> U256 {
+    let mut v = [0; 32];
+    v[0] = value;
+    v
+}
+fn last_byte_differs(value: u8) -> U256 {
+    let mut v = [0; 32];
+    v[31] = value;
+    v
+}
+
 // 0. eq_confidential1
 #[test]
 fn eq_confidential1_equal() {
@@ -17,15 +28,9 @@ fn eq_confidential1_equal() {
 
 #[test]
 fn eq_confidential1_distinct() {
-    let mut first_byte_differs: U256 = [0; 32];
-    first_byte_differs[0] = 1;
-
-    let mut last_byte_differs: U256 = [0; 32];
-    last_byte_differs[31] = 1;
-
     case::eq_confidential1((0, [0; 32]), (1, [0; 32]), false).accepts();
-    case::eq_confidential1((0, [0; 32]), (0, first_byte_differs), false).accepts();
-    case::eq_confidential1((1, [0; 32]), (1, last_byte_differs), false).accepts();
+    case::eq_confidential1((0, [0; 32]), (0, first_byte_differs(1)), false).accepts();
+    case::eq_confidential1((1, [0; 32]), (1, last_byte_differs(1)), false).accepts();
     case::eq_confidential1((0, [0xA5; 32]), (1, [0xA6; 32]), false).accepts();
 
     case::eq_confidential1((0, [0; 32]), (1, [0; 32]), true).rejects(AssertFailed);
@@ -72,12 +77,6 @@ fn eq_amount1_equal() {
 #[test]
 fn eq_amount1_distinct() {
     // confidential
-    let mut first_byte_differs: U256 = [0; 32];
-    first_byte_differs[0] = 1;
-
-    let mut last_byte_differs: U256 = [0; 32];
-    last_byte_differs[31] = 1;
-
     case::eq_amount1(
         Either::Left((0, [0; 32])),
         Either::Left((1, [0; 32])),
@@ -86,13 +85,13 @@ fn eq_amount1_distinct() {
     .accepts();
     case::eq_amount1(
         Either::Left((0, [0; 32])),
-        Either::Left((0, first_byte_differs)),
+        Either::Left((0, first_byte_differs(1))),
         false,
     )
     .accepts();
     case::eq_amount1(
         Either::Left((1, [0; 32])),
-        Either::Left((1, last_byte_differs)),
+        Either::Left((1, last_byte_differs(1))),
         false,
     )
     .accepts();
@@ -167,12 +166,6 @@ fn eq_token_amount1_equal() {
 #[test]
 fn eq_token_amount1_distinct() {
     // confidential
-    let mut first_byte_differs: U256 = [0; 32];
-    first_byte_differs[0] = 1;
-
-    let mut last_byte_differs: U256 = [0; 32];
-    last_byte_differs[31] = 1;
-
     case::eq_token_amount1(
         Either::Left((0, [0; 32])),
         Either::Left((1, [0; 32])),
@@ -181,13 +174,13 @@ fn eq_token_amount1_distinct() {
     .accepts();
     case::eq_token_amount1(
         Either::Left((0, [0; 32])),
-        Either::Left((0, first_byte_differs)),
+        Either::Left((0, first_byte_differs(1))),
         false,
     )
     .accepts();
     case::eq_token_amount1(
         Either::Left((1, [0; 32])),
-        Either::Left((1, last_byte_differs)),
+        Either::Left((1, last_byte_differs(1))),
         false,
     )
     .accepts();
