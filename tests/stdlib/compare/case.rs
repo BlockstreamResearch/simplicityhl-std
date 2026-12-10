@@ -5,6 +5,7 @@ use simplicityhl_std::artifacts::tests::compare::derived_compare::{
 };
 
 use crate::common::case::DispatchCase;
+use crate::common::utxo_helper::{Amount1, Confidential1};
 
 #[derive(Clone, Copy)]
 enum FunctionToTest {
@@ -12,9 +13,6 @@ enum FunctionToTest {
     EqAmount1 = 1,
     EqTokenAmount1 = 2,
 }
-
-pub type Confidential1 = (u8, [u8; 32]);
-pub type Amount1 = Either<Confidential1, u64>;
 
 pub fn eq_confidential1(a: Confidential1, b: Confidential1, expected: bool) -> Case {
     Case::new(FunctionToTest::EqConfidential1).confidential(a, b, expected)
