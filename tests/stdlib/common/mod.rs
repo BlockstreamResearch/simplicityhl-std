@@ -2,6 +2,7 @@ pub mod case;
 pub mod confidential;
 pub mod core;
 pub mod fuzz;
+pub mod fuzz_arb;
 pub mod helper;
 pub mod numerics;
 pub mod u256_wrapper;

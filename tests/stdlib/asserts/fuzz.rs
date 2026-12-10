@@ -1,48 +1,15 @@
-use simplex::fuzz::proptest::prelude::any;
-
-use simplex::fuzz::proptest::strategy::Strategy;
+use simplex::either::Either;
 use simplex::{FuzzMode, TestContext};
 
 use crate::asserts::case;
-use crate::common::fuzz::{accepts, arb_distinct, arb_distinct_near, rejects};
-use crate::common::numerics::{U256, Uint};
-use crate::common::u256_wrapper::U256Wrapper;
+use crate::common::fuzz::{accepts, rejects};
 
-fn arb_u1() -> impl Strategy<Value = u8> {
-    any::<bool>().prop_map(u8::from)
-}
-
-fn arb_bool() -> impl Strategy<Value = bool> {
-    any::<bool>()
-}
-
-fn arb_u8() -> impl Strategy<Value = u8> {
-    any::<u8>()
-}
-
-fn arb_u16() -> impl Strategy<Value = u16> {
-    any::<u16>()
-}
-
-fn arb_u32() -> impl Strategy<Value = u32> {
-    any::<u32>()
-}
-
-fn arb_u64() -> impl Strategy<Value = u64> {
-    any::<u64>()
-}
-
-fn arb_u128() -> impl Strategy<Value = u128> {
-    any::<u128>()
-}
-
-fn arb_u256() -> impl Strategy<Value = U256> {
-    any::<U256>()
-}
-
-fn arb_u256_int() -> impl Strategy<Value = U256Wrapper> {
-    arb_u256().prop_map(|bytes| U256Wrapper(Uint::from_big_endian(&bytes)))
-}
+use crate::common::fuzz_arb::{
+    arb_amount1_confidential, arb_amount1_explicit, arb_bool, arb_confidential_distinct_both,
+    arb_confidential_distinct_near_commitment, arb_confidential_distinct_parity_bits,
+    arb_confidential1, arb_distinct, arb_distinct_near, arb_u1, arb_u8, arb_u16, arb_u32, arb_u64,
+    arb_u128, arb_u256, arb_u256_int,
+};
 
 // 0. assert_eq_1
 #[simplex::fuzz]
@@ -148,50 +115,197 @@ fn assert_eq_bool_rejects_distinct(context: TestContext<FuzzMode>) {
     });
 }
 
-// 8. assert_none_1
+// 8. assert_eq_confidential1
+#[simplex::fuzz]
+fn assert_eq_confidential1_accepts_equal(context: TestContext<FuzzMode>) {
+    accepts(&context, arb_confidential1(), |a| {
+        case::assert_eq_confidential1(a, a)
+    });
+}
+
+#[simplex::fuzz]
+fn assert_eq_confidential1_rejects_distinct(context: TestContext<FuzzMode>) {
+    rejects(
+        &context,
+        arb_confidential_distinct_parity_bits(),
+        |(a, b)| case::assert_eq_confidential1(a, b),
+    );
+    rejects(
+        &context,
+        arb_confidential_distinct_near_commitment(),
+        |(a, b)| case::assert_eq_confidential1(a, b),
+    );
+    rejects(&context, arb_confidential_distinct_both(), |(a, b)| {
+        case::assert_eq_confidential1(a, b)
+    });
+}
+
+// 9. assert_eq_amount1
+#[simplex::fuzz]
+fn assert_eq_amount1_accepts_equal(context: TestContext<FuzzMode>) {
+    accepts(&context, arb_amount1_confidential(), |a| {
+        case::assert_eq_amount1(a, a)
+    });
+
+    accepts(&context, arb_amount1_explicit(), |a| {
+        case::assert_eq_amount1(a, a)
+    });
+}
+
+#[simplex::fuzz]
+fn assert_eq_amount1_rejects_distinct(context: TestContext<FuzzMode>) {
+    rejects(
+        &context,
+        arb_confidential_distinct_parity_bits(),
+        |(a, b)| case::assert_eq_amount1(Either::Left(a), Either::Left(b)),
+    );
+    rejects(
+        &context,
+        arb_confidential_distinct_near_commitment(),
+        |(a, b)| case::assert_eq_amount1(Either::Left(a), Either::Left(b)),
+    );
+    rejects(&context, arb_confidential_distinct_both(), |(a, b)| {
+        case::assert_eq_amount1(Either::Left(a), Either::Left(b))
+    });
+
+    rejects(&context, arb_distinct_near(arb_u64()), |(a, b)| {
+        case::assert_eq_amount1(Either::Right(a), Either::Right(b))
+    });
+
+    rejects(
+        &context,
+        (arb_u64(), arb_confidential1()),
+        |(explicit, conf)| case::assert_eq_amount1(Either::Right(explicit), Either::Left(conf)),
+    );
+    rejects(
+        &context,
+        (arb_u64(), arb_confidential1()),
+        |(explicit, conf)| case::assert_eq_amount1(Either::Left(conf), Either::Right(explicit)),
+    );
+}
+
+// 10. assert_eq_token_amount1
+#[simplex::fuzz]
+fn assert_eq_token_amount1_accepts_equal(context: TestContext<FuzzMode>) {
+    accepts(&context, arb_amount1_confidential(), |a| {
+        case::assert_eq_token_amount1(a, a)
+    });
+
+    accepts(&context, arb_amount1_explicit(), |a| {
+        case::assert_eq_token_amount1(a, a)
+    });
+}
+
+#[simplex::fuzz]
+fn assert_eq_token_amount1_rejects_distinct(context: TestContext<FuzzMode>) {
+    rejects(
+        &context,
+        arb_confidential_distinct_parity_bits(),
+        |(a, b)| case::assert_eq_token_amount1(Either::Left(a), Either::Left(b)),
+    );
+    rejects(
+        &context,
+        arb_confidential_distinct_near_commitment(),
+        |(a, b)| case::assert_eq_token_amount1(Either::Left(a), Either::Left(b)),
+    );
+    rejects(&context, arb_confidential_distinct_both(), |(a, b)| {
+        case::assert_eq_token_amount1(Either::Left(a), Either::Left(b))
+    });
+
+    rejects(&context, arb_distinct_near(arb_u64()), |(a, b)| {
+        case::assert_eq_token_amount1(Either::Right(a), Either::Right(b))
+    });
+
+    rejects(
+        &context,
+        (arb_u64(), arb_confidential1()),
+        |(explicit, conf)| {
+            case::assert_eq_token_amount1(Either::Right(explicit), Either::Left(conf))
+        },
+    );
+    rejects(
+        &context,
+        (arb_u64(), arb_confidential1()),
+        |(explicit, conf)| {
+            case::assert_eq_token_amount1(Either::Left(conf), Either::Right(explicit))
+        },
+    );
+}
+
+// 11. assert_none_1
 #[simplex::fuzz]
 fn assert_none_1_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u1(), |a| case::assert_none_1(Some(a)));
 }
 
-// 9. assert_none_8
+// 12. assert_none_8
 #[simplex::fuzz]
 fn assert_none_8_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u8(), |a| case::assert_none_8(Some(a)));
 }
 
-// 10. assert_none_16
+// 13. assert_none_16
 #[simplex::fuzz]
 fn assert_none_16_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u16(), |a| case::assert_none_16(Some(a)));
 }
 
-// 11. assert_none_32
+// 14. assert_none_32
 #[simplex::fuzz]
 fn assert_none_32_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u32(), |a| case::assert_none_32(Some(a)));
 }
 
-// 12. assert_none_64
+// 15. assert_none_64
 #[simplex::fuzz]
 fn assert_none_64_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u64(), |a| case::assert_none_64(Some(a)));
 }
 
-// 13. assert_none_128
+// 16. assert_none_128
 #[simplex::fuzz]
 fn assert_none_128_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u128(), |a| case::assert_none_128(Some(a)));
 }
 
-// 14. assert_none_256
+// 17. assert_none_256
 #[simplex::fuzz]
 fn assert_none_256_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u256(), |a| case::assert_none_256(Some(a)));
 }
 
-// 15. assert_none_bool
+// 18. assert_none_bool
 #[simplex::fuzz]
 fn assert_none_bool_rejects_some(context: TestContext<FuzzMode>) {
     rejects(&context, arb_u1(), |a| case::assert_none_bool(Some(a)));
+}
+
+// 19. assert_none_confidential1
+#[simplex::fuzz]
+fn assert_none_confidential1_rejects_some(context: TestContext<FuzzMode>) {
+    rejects(&context, arb_confidential1(), |a| {
+        case::assert_none_confidential1(Some(a))
+    });
+}
+
+// 20. assert_none_amount1
+#[simplex::fuzz]
+fn assert_none_amount1_rejects_some(context: TestContext<FuzzMode>) {
+    rejects(&context, arb_amount1_confidential(), |a| {
+        case::assert_none_amount1(Some(a))
+    });
+    rejects(&context, arb_amount1_explicit(), |a| {
+        case::assert_none_amount1(Some(a))
+    });
+}
+
+// 21. assert_none_token_amount1
+#[simplex::fuzz]
+fn assert_none_token_amount1_rejects_some(context: TestContext<FuzzMode>) {
+    rejects(&context, arb_amount1_confidential(), |a| {
+        case::assert_none_token_amount1(Some(a))
+    });
+    rejects(&context, arb_amount1_explicit(), |a| {
+        case::assert_none_token_amount1(Some(a))
+    });
 }

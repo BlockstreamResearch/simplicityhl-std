@@ -7,6 +7,9 @@ use crate::lib::asserts::{
     assert_eq_128,
     assert_eq_256,
     assert_eq_bool,
+    assert_eq_confidential1,
+    assert_eq_amount1,
+    assert_eq_token_amount1,
     assert_none_1,
     assert_none_8,
     assert_none_16,
@@ -14,10 +17,34 @@ use crate::lib::asserts::{
     assert_none_64,
     assert_none_128,
     assert_none_256,
-    assert_none_bool
+    assert_none_bool,
+    assert_none_confidential1,
+    assert_none_amount1,
+    assert_none_token_amount1
 };
 
 use crate::tests::support::dispatch::is_selected;
+
+fn amount_from(amount: Option<u64>, parity: Option<u1>, commitment: Option<u256>) -> Amount1 {
+    match amount {
+        Some(exp: u64) => Right(exp),
+        None => Left((unwrap(parity), unwrap(commitment))),
+    }
+}
+
+fn option_amount_from(
+    amount: Option<u64>,
+    parity: Option<u1>,
+    commitment: Option<u256>
+) -> Option<Amount1> {
+    match amount {
+        Some(exp: u64) => Some(Right(exp)),
+        None => match parity {
+            Some(p: u1) => Some(Left((p, unwrap(commitment)))),
+            None => None,
+        },
+    }
+}
 
 fn main() {
     let fn_idx: u8 = witness::FUNCTION_INDEX;
@@ -92,52 +119,78 @@ fn main() {
         },
         false => (),
     };
-
-    // Assert None
     match is_selected(8, fn_idx) {
         true => {
-            assert_none_1(a_u1);
+            let a_confidential: Confidential1 = (unwrap(a_u1), unwrap(a_u256));
+            let b_confidential: Confidential1 = (unwrap(b_u1), unwrap(b_u256));
+
+            assert_eq_confidential1(a_confidential, b_confidential);
         },
         false => (),
     };
     match is_selected(9, fn_idx) {
         true => {
-            assert_none_8(a_u8);
+            let a_amount: Amount1 = amount_from(a_u64, a_u1, a_u256);
+            let b_amount: Amount1 = amount_from(b_u64, b_u1, b_u256);
+
+            assert_eq_amount1(a_amount, b_amount);
         },
         false => (),
     };
     match is_selected(10, fn_idx) {
         true => {
-            assert_none_16(a_u16);
+            let a_token_amount: TokenAmount1 = amount_from(a_u64, a_u1, a_u256);
+            let b_token_amount: TokenAmount1 = amount_from(b_u64, b_u1, b_u256);
+
+            assert_eq_token_amount1(a_token_amount, b_token_amount);
         },
         false => (),
     };
+
+    // Assert None
     match is_selected(11, fn_idx) {
         true => {
-            assert_none_32(a_u32);
+            assert_none_1(a_u1);
         },
         false => (),
     };
     match is_selected(12, fn_idx) {
         true => {
-            assert_none_64(a_u64);
+            assert_none_8(a_u8);
         },
         false => (),
     };
     match is_selected(13, fn_idx) {
         true => {
-            assert_none_128(a_u128);
+            assert_none_16(a_u16);
         },
         false => (),
     };
     match is_selected(14, fn_idx) {
         true => {
+            assert_none_32(a_u32);
+        },
+        false => (),
+    };
+    match is_selected(15, fn_idx) {
+        true => {
+            assert_none_64(a_u64);
+        },
+        false => (),
+    };
+    match is_selected(16, fn_idx) {
+        true => {
+            assert_none_128(a_u128);
+        },
+        false => (),
+    };
+    match is_selected(17, fn_idx) {
+        true => {
             assert_none_256(a_u256);
         },
         false => (),
     };
-
-    match is_selected(15, fn_idx) {
+    match is_selected(18, fn_idx) {
         true => {
             let a_bool: Option<bool> = match a_u1 {
                 Some(e: u1) => Some(<u1>::into(e)),
@@ -145,6 +198,33 @@ fn main() {
             };
 
             assert_none_bool(a_bool);
+        },
+        false => (),
+    };
+    match is_selected(19, fn_idx) {
+        true => {
+            let a_confidential: Option<Confidential1> = match a_u1 {
+                Some(a_u1: u1) => Some((a_u1, unwrap(a_u256))),
+                None => None,
+            };
+
+            assert_none_confidential1(a_confidential);
+        },
+        false => (),
+    };
+    match is_selected(20, fn_idx) {
+        true => {
+            let a_amount: Option<Amount1> = option_amount_from(a_u64, a_u1, a_u256);
+
+            assert_none_amount1(a_amount);
+        },
+        false => (),
+    };
+    match is_selected(21, fn_idx) {
+        true => {
+            let a_token_amount: Option<TokenAmount1> = option_amount_from(a_u64, a_u1, a_u256);
+
+            assert_none_token_amount1(a_token_amount);
         },
         false => (),
     };

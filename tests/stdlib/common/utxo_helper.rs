@@ -1,5 +1,6 @@
 use rand::Rng;
 
+use simplex::either::Either;
 use simplex::program::Program;
 
 use simplex::simplicityhl::elements::AssetEntropy;
@@ -35,6 +36,9 @@ pub struct ConfidentialAmount {
 }
 
 pub type ConfidentialAsset = (ConfidentialAssetId, ConfidentialAmount);
+
+pub type Confidential1 = (u8, [u8; 32]);
+pub type Amount1 = Either<Confidential1, u64>;
 
 pub fn create_utxos(
     context: &simplex::TestContext,

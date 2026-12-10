@@ -1,3 +1,4 @@
+use simplex::either::Either;
 use simplicityhl_std::artifacts::tests::asserts::AssertsProgram as AssertsTestProgram;
 use simplicityhl_std::artifacts::tests::asserts::derived_asserts::{
     AssertsArguments as AssertsTestArguments, AssertsWitness as AssertsTestWitness,
@@ -5,6 +6,7 @@ use simplicityhl_std::artifacts::tests::asserts::derived_asserts::{
 
 use crate::common::case::DispatchCase;
 use crate::common::numerics::U256;
+use crate::common::utxo_helper::{Amount1, Confidential1};
 
 #[derive(Clone, Copy)]
 enum FunctionToTest {
@@ -16,14 +18,20 @@ enum FunctionToTest {
     AssertEq128 = 5,
     AssertEq256 = 6,
     AssertEqBool = 7,
-    AssertNone1 = 8,
-    AssertNone8 = 9,
-    AssertNone16 = 10,
-    AssertNone32 = 11,
-    AssertNone64 = 12,
-    AssertNone128 = 13,
-    AssertNone256 = 14,
-    AssertNoneBool = 15,
+    AssertEqConfidential1 = 8,
+    AssertEqAmount1 = 9,
+    AssertEqTokenAmount1 = 10,
+    AssertNone1 = 11,
+    AssertNone8 = 12,
+    AssertNone16 = 13,
+    AssertNone32 = 14,
+    AssertNone64 = 15,
+    AssertNone128 = 16,
+    AssertNone256 = 17,
+    AssertNoneBool = 18,
+    AssertNoneConfidential1 = 19,
+    AssertNoneAmount1 = 20,
+    AssertNoneTokenAmount1 = 21,
 }
 
 pub fn assert_eq_1(a: u8, b: u8) -> Case {
@@ -58,6 +66,18 @@ pub fn assert_eq_bool(a: bool, b: bool) -> Case {
     Case::new(FunctionToTest::AssertEqBool).u1(Some(u8::from(a)), Some(u8::from(b)))
 }
 
+pub fn assert_eq_confidential1(a: Confidential1, b: Confidential1) -> Case {
+    Case::new(FunctionToTest::AssertEqConfidential1).confidential(Some(a), Some(b))
+}
+
+pub fn assert_eq_amount1(a: Amount1, b: Amount1) -> Case {
+    Case::new(FunctionToTest::AssertEqAmount1).amount(Some(a), Some(b))
+}
+
+pub fn assert_eq_token_amount1(a: Amount1, b: Amount1) -> Case {
+    Case::new(FunctionToTest::AssertEqTokenAmount1).amount(Some(a), Some(b))
+}
+
 pub fn assert_none_1(value: Option<u8>) -> Case {
     Case::new(FunctionToTest::AssertNone1).u1(value, Some(0))
 }
@@ -88,6 +108,19 @@ pub fn assert_none_256(value: Option<U256>) -> Case {
 
 pub fn assert_none_bool(value: Option<u8>) -> Case {
     Case::new(FunctionToTest::AssertNoneBool).u1(value, Some(0))
+}
+
+pub fn assert_none_confidential1(value: Option<Confidential1>) -> Case {
+    Case::new(FunctionToTest::AssertNoneConfidential1).confidential(value, Some((0, [0; 32])))
+}
+
+pub fn assert_none_amount1(value: Option<Amount1>) -> Case {
+    Case::new(FunctionToTest::AssertNoneAmount1).amount(value, Some(Either::Left((0, [0; 32]))))
+}
+
+pub fn assert_none_token_amount1(value: Option<Amount1>) -> Case {
+    Case::new(FunctionToTest::AssertNoneTokenAmount1)
+        .amount(value, Some(Either::Left((0, [0; 32]))))
 }
 
 #[derive(Clone, Debug)]
@@ -157,6 +190,52 @@ impl Case {
     fn u256(mut self, first: Option<U256>, second: Option<U256>) -> Self {
         self.witness.first_arg_u256 = first;
         self.witness.second_arg_u256 = second;
+        self
+    }
+
+    fn split_confidential(arg: Option<Confidential1>) -> (Option<u8>, Option<[u8; 32]>) {
+        match arg {
+            Some(conf) => {
+                let (parity_bit, commitment) = conf;
+
+                (Some(parity_bit), Some(commitment))
+            }
+            None => (None, None),
+        }
+    }
+
+    fn confidential(mut self, first: Option<Confidential1>, second: Option<Confidential1>) -> Self {
+        (self.witness.first_arg_u1, self.witness.first_arg_u256) = Self::split_confidential(first);
+        (self.witness.second_arg_u1, self.witness.second_arg_u256) =
+            Self::split_confidential(second);
+
+        self
+    }
+
+    fn split_amount(arg: Option<Amount1>) -> (Option<u8>, Option<[u8; 32]>, Option<u64>) {
+        match arg {
+            Some(amount) => match amount {
+                Either::Left((parity_bit, commitment)) => {
+                    (Some(parity_bit), Some(commitment), None)
+                }
+                Either::Right(amount) => (None, None, Some(amount)),
+            },
+            None => (None, None, None),
+        }
+    }
+
+    fn amount(mut self, first: Option<Amount1>, second: Option<Amount1>) -> Self {
+        (
+            self.witness.first_arg_u1,
+            self.witness.first_arg_u256,
+            self.witness.first_arg_u64,
+        ) = Self::split_amount(first);
+        (
+            self.witness.second_arg_u1,
+            self.witness.second_arg_u256,
+            self.witness.second_arg_u64,
+        ) = Self::split_amount(second);
+
         self
     }
 }
