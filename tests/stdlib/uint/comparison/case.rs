@@ -48,7 +48,8 @@ pub fn negated<C: ComparisonCase<Uint = T>, T: UintFuzz>(op: ComparisonOp, a: T,
 ///
 /// The width must implement [`UintFuzz`] (see `uint::num`), and its test program must live at
 /// `simplicityhl_std::artifacts::tests::<width>::comparison`, with the operations in
-/// [`ComparisonOp`] order and an `expected_bool: bool` witness. A width with no Rust type of its own names the type it is passed as: `u256 as U256Wrapper`.
+/// [`ComparisonOp`] order and an `expected_bool: bool` witness. A width with no Rust type of
+/// its own names the type it is passed as: `u256 as U256Wrapper`.
 ///
 /// # Extending
 ///
