@@ -1,0 +1,38 @@
+use crate::lib::compare::{eq_confidential1, eq_amount1, eq_token_amount1};
+
+use crate::lib::asserts::assert_eq_bool;
+
+use crate::tests::support::dispatch::is_selected;
+
+fn main() {
+    let fn_idx: u8 = witness::FUNCTION_INDEX;
+
+    let confidential_a: Confidential1 = witness::FIRST_CONFIDENTIAL;
+    let confidential_b: Confidential1 = witness::SECOND_CONFIDENTIAL;
+
+    let amount_a: Amount1 = witness::FIRST_AMOUNT;
+    let amount_b: Amount1 = witness::SECOND_AMOUNT;
+
+    let expected: bool = witness::EXPECTED;
+
+    match is_selected(0, fn_idx) {
+        true => {
+            assert_eq_bool(eq_confidential1(confidential_a, confidential_b), expected);
+        },
+        false => (),
+    };
+
+    match is_selected(1, fn_idx) {
+        true => {
+            assert_eq_bool(eq_amount1(amount_a, amount_b), expected);
+        },
+        false => (),
+    };
+
+    match is_selected(2, fn_idx) {
+        true => {
+            assert_eq_bool(eq_token_amount1(amount_a, amount_b), expected);
+        },
+        false => (),
+    };
+}
