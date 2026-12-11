@@ -1,0 +1,32 @@
+use crate::lib::binary::and;
+
+/// Checks if two `Confidential1` values are equal
+pub fn eq_confidential1(a: Confidential1, b: Confidential1) -> bool {
+    let (a_parity_bit, a_confidential_amount): Confidential1 = a;
+    let (b_parity_bit, b_confidential_amount): Confidential1 = b;
+
+    and(
+        jet::eq_1(a_parity_bit, b_parity_bit),
+        jet::eq_256(a_confidential_amount, b_confidential_amount)
+    )
+}
+
+/// Checks if two `Amount1` values are equal
+pub fn eq_amount1(a: Amount1, b: Amount1) -> bool {
+    match a {
+        Left(a_conf: Confidential1) => match b {
+            Left(b_conf: Confidential1) => eq_confidential1(a_conf, b_conf),
+            Right(_b: u64) => false,
+        },
+        Right(a_exp: u64) => match b {
+            Left(_b: Confidential1) => false,
+            Right(b_exp: u64) => jet::eq_64(a_exp, b_exp),
+        },
+    }
+}
+
+/// Checks if two `TokenAmount1` values are equal.
+/// `TokenAmount1` and `Amount1` are structurally the same type, so implementation is the same as `eq_amount1`
+pub fn eq_token_amount1(a: TokenAmount1, b: TokenAmount1) -> bool {
+    eq_amount1(a, b)
+}

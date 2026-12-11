@@ -1,0 +1,177 @@
+use crate::lib::utxo::getters::issuance::{
+    kind_of_issuance,
+    is_issuance,
+    is_reissuance,
+    get_issuance_asset_id,
+    get_reissuance_token,
+    get_issuance_entropy,
+    get_issuance_asset_amount,
+    get_confidential_issuance_asset_amount,
+    get_explicit_issuance_asset_amount,
+    get_reissuance_token_amount,
+    get_confidential_reissuance_token_amount,
+    get_explicit_reissuance_token_amount
+};
+use crate::lib::binary::and;
+use crate::lib::asserts::assert_eq_64;
+
+use crate::tests::support::dispatch::is_selected;
+use crate::tests::support::expect::{assert_bool, assert_eq_opt_256, assert_eq_opt_bool};
+
+fn eq_confidential(a: Confidential1, b: Confidential1) -> bool {
+    let (a_parity_bit, a_confidential_amount): Confidential1 = a;
+
+    let (b_parity_bit, b_confidential_amount): Confidential1 = b;
+
+    and(
+        jet::eq_1(a_parity_bit, b_parity_bit),
+        jet::eq_256(a_confidential_amount, b_confidential_amount)
+    )
+}
+
+fn assert_eq_confidential(a: Confidential1, b: Confidential1) {
+    assert!(eq_confidential(a, b));
+}
+
+fn eq_amount1(a: Amount1, b: Amount1) -> bool {
+    match a {
+        Left(a_conf: Confidential1) => match b {
+            Left(b_conf: Confidential1) => eq_confidential(a_conf, b_conf),
+            Right(_b: u64) => false,
+        },
+        Right(a_exp: u64) => match b {
+            Left(_b: Confidential1) => false,
+            Right(b_exp: u64) => jet::eq_64(a_exp, b_exp),
+        },
+    }
+}
+
+fn assert_eq_option_amount1(
+    a: Option<Amount1>,
+    b: Option<Amount1>
+) { // Amount1 and TokenAmount1 are aliases
+    let is_eq: bool = match a {
+        Some(amount_a: Amount1) => match b {
+            Some(amount_b: Amount1) => eq_amount1(amount_a, amount_b),
+            None => false,
+        },
+        None => match b {
+            Some(_b: Amount1) => false,
+            None => true,
+        },
+    };
+
+    assert!(is_eq);
+}
+
+fn main() {
+    let fn_idx: u8 = witness::FUNCTION_INDEX;
+    let input_index: u32 = witness::INPUT_INDEX;
+
+    let expected_kind: Option<bool> = witness::EXPECTED_KIND;
+    let expected_bool: bool = witness::EXPECTED_BOOL;
+    let expected_asset_or_entropy: Option<u256> = witness::EXPECTED_U256;
+
+    let expected_amount: Option<Amount1> = witness::EXPECTED_AMOUNT; // amount of token or asset
+    let expected_confidential_amount: Confidential1 = witness::EXPECTED_CONFIDENTIAL_AMOUNT; // confidential amount of token or asset
+    let expected_explicit_amount: u64 = witness::EXPECTED_EXPLICIT_AMOUNT; // explicit amount of token or asset
+
+    match is_selected(0, fn_idx) {
+        true => {
+            assert_eq_opt_bool(kind_of_issuance(input_index), expected_kind);
+        },
+        false => (),
+    };
+
+    match is_selected(1, fn_idx) {
+        true => {
+            assert_bool(is_issuance(input_index), expected_bool);
+        },
+        false => (),
+    };
+
+    match is_selected(2, fn_idx) {
+        true => {
+            assert_bool(is_reissuance(input_index), expected_bool);
+        },
+        false => (),
+    };
+
+    match is_selected(3, fn_idx) {
+        true => {
+            let result_asset: Option<u256> = get_issuance_asset_id(input_index);
+
+            assert_eq_opt_256(result_asset, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(4, fn_idx) {
+        true => {
+            let result_asset: Option<u256> = get_reissuance_token(input_index);
+
+            assert_eq_opt_256(result_asset, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(5, fn_idx) {
+        true => {
+            let result_entropy: Option<u256> = get_issuance_entropy(input_index);
+
+            assert_eq_opt_256(result_entropy, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(6, fn_idx) {
+        true => {
+            assert_eq_option_amount1(get_issuance_asset_amount(input_index), expected_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(7, fn_idx) {
+        true => {
+            assert_eq_confidential(
+                get_confidential_issuance_asset_amount(input_index),
+                expected_confidential_amount
+            );
+        },
+        false => (),
+    };
+
+    match is_selected(8, fn_idx) {
+        true => {
+            assert_eq_64(get_explicit_issuance_asset_amount(input_index), expected_explicit_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(9, fn_idx) {
+        true => {
+            assert_eq_option_amount1(get_reissuance_token_amount(input_index), expected_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(10, fn_idx) {
+        true => {
+            assert_eq_confidential(
+                get_confidential_reissuance_token_amount(input_index),
+                expected_confidential_amount
+            );
+        },
+        false => (),
+    };
+
+    match is_selected(11, fn_idx) {
+        true => {
+            assert_eq_64(
+                get_explicit_reissuance_token_amount(input_index),
+                expected_explicit_amount
+            );
+        },
+        false => (),
+    };
+}

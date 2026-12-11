@@ -8,7 +8,8 @@ use std::ops::{Add, Div, Mul, Sub};
 use rand::Rng;
 use rand::distributions::uniform::SampleUniform;
 
-use simplex::program::{Program, WitnessTrait};
+use simplex::program::Program;
+use simplex::simplicityhl::WitnessValues;
 
 use crate::common::u256_wrapper::U256Wrapper;
 
@@ -17,17 +18,18 @@ use super::core::{Expect, run};
 /// Dispatch indices for the operations that exist for every unsigned width.
 /// These map 1:1 onto the `is_selected(N, ..)` arms in each width's math test
 /// program under `simf/tests`.
+#[derive(Clone, Copy, Debug)]
 pub enum CommonOp {
-    CheckedAdd,
-    Add,
-    CheckedSub,
-    Sub,
-    CheckedMul,
-    Mul,
-    CheckedDiv,
-    Div,
-    Gt,
-    Ge,
+    CheckedAdd = 0,
+    Add = 1,
+    CheckedSub = 2,
+    Sub = 3,
+    CheckedMul = 4,
+    Mul = 5,
+    CheckedDiv = 6,
+    Div = 7,
+    Gt = 8,
+    Ge = 9,
 }
 
 /// Width-specific operations number their dispatch indices from here.
@@ -47,7 +49,7 @@ pub trait TestUint:
     + Div<Output = Self>
 {
     type Program: AsRef<Program>;
-    type Witness: WitnessTrait + 'static;
+    type Witness: Into<WitnessValues> + 'static;
 
     const ZERO: Self;
     const ONE: Self;
@@ -56,6 +58,7 @@ pub trait TestUint:
     const HALF_MAX: Self;
     /// `2^(bits/2)`; two values below this can be multiplied without overflowing.
     const MUL_BOUND: Self;
+    const BITS: u32;
 
     fn program() -> Self::Program;
     fn witness(op: u8, a: Self, b: Self, expected: Option<Self>) -> Self::Witness;
