@@ -8,8 +8,8 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::asset_id_with_amount::der
 use crate::common::confidential::Confidential1;
 use crate::utxo::asserts::amount::case::Amount;
 use crate::utxo::asserts::asset_id::case::AssetId;
-use crate::utxo::asserts::blindable::case::{Blindable, FunctionToTest};
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::utxo::blindable::case::{Blindable, FunctionToTest};
+use crate::utxo::tx_utils::{IndexType, Repr};
 
 pub enum AssetIdWithAmount {}
 

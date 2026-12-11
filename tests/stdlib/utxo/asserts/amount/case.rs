@@ -6,8 +6,8 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::amount::derived_amount::{
 };
 
 use crate::common::confidential::{Confidential1, decode_point};
-use crate::utxo::asserts::blindable::case::{Blindable, FunctionToTest};
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::utxo::blindable::case::{Blindable, FunctionToTest};
+use crate::utxo::tx_utils::{IndexType, Repr};
 
 pub enum Amount {}
 

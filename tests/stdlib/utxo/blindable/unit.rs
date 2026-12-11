@@ -2,8 +2,8 @@ use simplex::transaction::FinalTransaction;
 
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::{AssertFailed, PrunedBranch};
-use crate::utxo::asserts::blindable::case::{Blindable, Case, Expected, FunctionToTest};
-use crate::utxo::asserts::tx_utils::{
+use crate::utxo::blindable::case::{Blindable, Case, Expected, FunctionToTest};
+use crate::utxo::tx_utils::{
     CONFIDENTIAL, EXPLICIT, IndexType, MISSING, PROGRAM, Repr, reference_tx, txout,
 };
 

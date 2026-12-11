@@ -6,8 +6,8 @@ use simplex::simplicityhl::elements::TxOut;
 use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{FuzzConfig, accepts_with, rejects_with};
-use crate::utxo::asserts::blindable::case::{Blindable, Case, Expected, FunctionToTest, Witness};
-use crate::utxo::asserts::tx_utils::{
+use crate::utxo::blindable::case::{Blindable, Case, Expected, FunctionToTest, Witness};
+use crate::utxo::tx_utils::{
     FUZZ_MAX_INDEX, IndexType, PROGRAM, Repr, blinded_input, fuzz_tx, txout, unblinded,
 };
 
