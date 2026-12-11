@@ -4,12 +4,12 @@ use simplex::simplicityhl::elements::confidential::{
     Asset, AssetBlindingFactor, Value, ValueBlindingFactor,
 };
 use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
-use simplex::simplicityhl::elements::secp256k1_zkp::Secp256k1;
 use simplex::simplicityhl::elements::{OutPoint, Script, Txid};
 use simplex::simplicityhl::simplicity::bit_machine::ExecutionError;
 use simplex::simplicityhl::{WitnessValues, elements};
 use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, ProgramInput, UTXO};
 
+use crate::common::confidential::blind;
 use crate::common::core::Expect;
 
 const AMOUNT: u64 = 1_000;
@@ -26,7 +26,9 @@ pub fn run(
     let witness = witness.into();
 
     let ft = unit_transaction(program, witness.clone(), tx, network);
-    let (mut pst, _) = ft.extract_pst().expect("the unit transaction is explicit");
+    let (mut pst, _) = ft
+        .extract_pst()
+        .expect("every confidential input of a unit transaction carries its secrets");
 
     commit_blinded_outputs(&ft, &mut pst);
 
@@ -46,19 +48,9 @@ fn output_blinding_factors(index: usize) -> (AssetBlindingFactor, ValueBlindingF
 /// The asset and amount commitments of output `index` that has a blinding key, as the unit
 /// runner makes them: with [`output_blinding_factors`], so a test can know them in advance.
 pub fn blinded_output(output: &PartialOutput, index: usize) -> (Asset, Value) {
-    let secp = Secp256k1::new();
     let (asset_bf, value_bf) = output_blinding_factors(index);
 
-    (
-        Asset::new_confidential(&secp, output.asset, asset_bf),
-        Value::new_confidential_from_assetid(
-            &secp,
-            output.amount,
-            output.asset,
-            value_bf,
-            asset_bf,
-        ),
-    )
+    blind(output.asset, output.amount, asset_bf, value_bf)
 }
 
 /// Replaces the explicit asset and amount of every output that has a blinding key with
@@ -139,8 +131,8 @@ fn unit_transaction(
 
     match ft.inputs_mut().first_mut() {
         Some(first) => {
-            // Lock input spends with the program's script and keep its asset, amount and secrets,
-            // so that a case can make the spent input confidential.
+            // Only the script becomes the program's: the case's asset, amount and secrets stay, so
+            // that the spent input can be confidential.
             first.partial_input.witness_utxo.script_pubkey = input.witness_utxo.script_pubkey;
             first.program_input = Some(program_input);
         }

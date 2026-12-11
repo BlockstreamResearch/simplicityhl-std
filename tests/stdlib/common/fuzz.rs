@@ -16,12 +16,13 @@ const DEFAULT_SPENT_INPUT: usize = 0;
 
 type WitnessOf<C> = <<C as DispatchCase>::Program as ProgramSchema>::Witness;
 
-type Requirement<C> = Box<dyn Fn(&mut WitnessOf<C>, &FuzzCase<'_>)>;
+type Binding<C> = Box<dyn Fn(&mut WitnessOf<C>, &FuzzCase<'_>)>;
 
 pub struct FuzzConfig<C: DispatchCase> {
     scenario: Scenario,
     mutations: Option<Mutations>,
-    require: Option<Requirement<C>>,
+    bind: Option<Binding<C>>,
+    require: Option<Binding<C>>,
 }
 
 impl<C: DispatchCase> FuzzConfig<C> {
@@ -29,12 +30,23 @@ impl<C: DispatchCase> FuzzConfig<C> {
         Self {
             scenario: Scenario::new(tx),
             mutations: None,
+            bind: None,
             require: None,
         }
     }
 
     pub fn mutations(mut self, mutations: Mutations) -> Self {
         self.mutations = Some(mutations);
+        self
+    }
+
+    /// Sets witness fields from the built case. Unlike [`Self::requires_witness`], the engine does
+    /// not try the generated values in their place.
+    pub fn binds_witness(
+        mut self,
+        bind: impl Fn(&mut WitnessOf<C>, &FuzzCase<'_>) + 'static,
+    ) -> Self {
+        self.bind = Some(Box::new(bind));
         self
     }
 
@@ -52,6 +64,7 @@ impl<C: DispatchCase> Default for FuzzConfig<C> {
         Self {
             scenario: Scenario::default(),
             mutations: None,
+            bind: None,
             require: None,
         }
     }
@@ -134,6 +147,7 @@ fn run<C, T>(
     let FuzzConfig {
         mut scenario,
         mutations,
+        bind,
         require,
     } = config;
 
@@ -142,10 +156,14 @@ fn run<C, T>(
         FuzzProgramValues::from((arguments.clone(), build(input).into_witness().into()))
     });
 
-    let program = scenario
+    let mut program = scenario
         .add::<C::Program>(C::PROGRAM_NAME)
         .spends(DEFAULT_SPENT_INPUT)
         .custom_strategy(values);
+
+    if let Some(bind) = bind {
+        program = program.bind_witness(bind);
+    }
 
     if let Some(require) = require {
         program.requires_witness(require);

@@ -6,9 +6,6 @@ use simplex::transaction::FinalTransaction;
 use crate::common::case::DispatchCase;
 use crate::utxo::asserts::tx_utils::{IndexType, Repr};
 
-/// `(parity, x)` of a commitment, as a `Confidential1` of the contract.
-pub type Confidential = (u8, [u8; 32]);
-
 pub type Witness<B> = <<B as Blindable>::Program as ProgramSchema>::Witness;
 
 /// The functions of a [`Blindable`]'s test program, by `function_index`.
@@ -35,6 +32,14 @@ impl FunctionToTest {
         FunctionToTest::CurrentExplicit,
         FunctionToTest::CurrentConfidential,
     ];
+
+    /// The function a witness's `function_index` selects.
+    pub fn from_index(index: u8) -> Self {
+        let function = Self::ALL[usize::from(index)];
+
+        assert_eq!(function as u8, index, "`ALL` is in `function_index` order");
+        function
+    }
 
     pub fn is_explicit(self) -> bool {
         matches!(
@@ -83,6 +88,8 @@ pub trait Blindable: 'static {
     /// expects zeros.
     fn witness(function: FunctionToTest, index_type: IndexType, index: u32) -> Witness<Self>;
 
+    fn function_index(witness: &Witness<Self>) -> u8;
+
     fn position(witness: &mut Witness<Self>) -> (IndexType, &mut u32);
 
     fn set_explicit(witness: &mut Witness<Self>, expected: Self::Explicit);
@@ -98,7 +105,7 @@ pub trait Blindable: 'static {
 
 /// A value the asserts compare.
 pub trait Wrong: Copy + 'static {
-    /// The values that differ from `self` in exactly one component.
+    /// Values that differ from `self` in exactly one component.
     fn wrong(self) -> Vec<Self>;
 }
 
@@ -109,18 +116,25 @@ impl Wrong for u8 {
     }
 }
 
-/// The asset value.
+/// The amount.
 impl Wrong for u64 {
     fn wrong(self) -> Vec<Self> {
-        vec![self + 1]
+        vec![self ^ 1]
     }
 }
 
-/// The `Commitment1` struct.
+/// An asset ID or the x coordinate of a commitment, off in its first or its last byte, so that a
+/// comparison of only one half shows.
 impl Wrong for [u8; 32] {
-    fn wrong(mut self) -> Vec<Self> {
-        self[31] ^= 1;
-        vec![self]
+    fn wrong(self) -> Vec<Self> {
+        [0, 31]
+            .into_iter()
+            .map(|byte| {
+                let mut wrong = self;
+                wrong[byte] ^= 1;
+                wrong
+            })
+            .collect()
     }
 }
 
@@ -321,11 +335,11 @@ macro_rules! blindable_unit_tests {
 ///
 /// # How to expand it
 ///
-/// **Bind `matches` to another function:** add `<name> => <variant>,` to the `matches` list
-/// below. The stub calls
-/// `blindable::fuzz::matches::<$blindable>(&context, FunctionToTest::<variant>)`.
+/// **Run a scenario on another function:** add `<name> => <scenario>(<variant>),` to the
+/// `functions` list below. The stub calls
+/// `blindable::fuzz::<scenario>::<$blindable>(&context, FunctionToTest::<variant>)`.
 ///
-/// **Add a new scenario** (e.g. `rejects_swapped_entries`):
+/// **Add a scenario over all functions** (e.g. `rejects_swapped_entries`):
 /// 1. Write the logic as a generic function in `blindable::fuzz`:
 ///    `pub fn rejects_swapped_entries<B: Blindable>(context: &TestContext<FuzzMode>) { ... }`.
 /// 2. Add its name to the `other` list below. That alone generates a `#[simplex::fuzz]` for it
@@ -334,23 +348,27 @@ macro_rules! blindable_unit_tests {
 /// **Remove a test:** delete its entry from the list, and its generic function if nothing else
 /// calls it.
 ///
-/// The names in the `other` list must match the generic function names exactly; each stub
-/// calls `$crate::utxo::asserts::blindable::fuzz::<name>::<$blindable>(&context)`.
-///
 /// The first rule fans a `blindable_fuzz_tests!($blindable)` call out to the internal `@stamp`
-/// rule, which emits one `#[simplex::fuzz]` stub per entry in the `matches` and `other` lists.
+/// rule, which emits one `#[simplex::fuzz]` stub per entry in the `functions` and `other` lists.
 #[macro_export]
 macro_rules! blindable_fuzz_tests {
     ($blindable:ty) => {
         $crate::blindable_fuzz_tests!(@stamp $blindable;
-            matches: [
-                explicit_matches => Explicit,
-                confidential_matches_input => Confidential,
-                explicit_input_matches => ExplicitInput,
-                confidential_input_matches => ConfidentialInput,
-                explicit_output_matches => ExplicitOutput,
-                explicit_current_matches => CurrentExplicit,
-                confidential_current_matches => CurrentConfidential,
+            functions: [
+                explicit_matches => matches(Explicit),
+                confidential_matches_input => matches(Confidential),
+                explicit_input_matches => matches(ExplicitInput),
+                confidential_input_matches => matches(ConfidentialInput),
+                explicit_output_matches => matches(ExplicitOutput),
+                explicit_current_matches => matches(CurrentExplicit),
+                confidential_current_matches => matches(CurrentConfidential),
+                explicit_rejects_wrong_value => rejects_wrong_value(Explicit),
+                confidential_rejects_wrong_value_input => rejects_wrong_value(Confidential),
+                explicit_input_rejects_wrong_value => rejects_wrong_value(ExplicitInput),
+                confidential_input_rejects_wrong_value => rejects_wrong_value(ConfidentialInput),
+                explicit_output_rejects_wrong_value => rejects_wrong_value(ExplicitOutput),
+                explicit_current_rejects_wrong_value => rejects_wrong_value(CurrentExplicit),
+                confidential_current_rejects_wrong_value => rejects_wrong_value(CurrentConfidential),
             ];
             other: [
                 explicit_functions_reject_confidential,
@@ -361,13 +379,13 @@ macro_rules! blindable_fuzz_tests {
 
     (
         @stamp $blindable:ty;
-        matches: [$($name:ident => $function:ident),* $(,)?];
-        other: [$($scenario:ident),* $(,)?];
+        functions: [$($name:ident => $scenario:ident($function:ident)),* $(,)?];
+        other: [$($other:ident),* $(,)?];
     ) => {
         $(
             #[simplex::fuzz]
             fn $name(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::matches::<$blindable>(
+                $crate::utxo::asserts::blindable::fuzz::$scenario::<$blindable>(
                     &context,
                     $crate::utxo::asserts::blindable::case::FunctionToTest::$function,
                 );
@@ -376,8 +394,8 @@ macro_rules! blindable_fuzz_tests {
 
         $(
             #[simplex::fuzz]
-            fn $scenario(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::$scenario::<$blindable>(&context);
+            fn $other(context: simplex::TestContext<simplex::FuzzMode>) {
+                $crate::utxo::asserts::blindable::fuzz::$other::<$blindable>(&context);
             }
         )*
     };

@@ -19,7 +19,7 @@
 - Aligned existing testing API with changes in Simplex.
 - `secp256k1` unit tests run without a node, on fixed values.
 - Asserts, binary and `OP_RETURN` unit tests run without a node, on fixed values.
-- `AssetId`, `Amount` and script hash assert unit tests run without a node, on fixed values.
+- `AssetId` and `Amount` assert unit tests run without a node, on fixed values.
 - `u1`–`u256` unit tests run without a node, on fixed values.
 
 ## [0.2.0]

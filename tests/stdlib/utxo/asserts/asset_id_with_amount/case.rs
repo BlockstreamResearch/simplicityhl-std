@@ -5,9 +5,10 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::asset_id_with_amount::der
     AssetIdWithAmountArguments, AssetIdWithAmountWitness,
 };
 
+use crate::common::confidential::Confidential1;
 use crate::utxo::asserts::amount::case::Amount;
 use crate::utxo::asserts::asset_id::case::AssetId;
-use crate::utxo::asserts::blindable::case::{Blindable, Confidential, FunctionToTest};
+use crate::utxo::asserts::blindable::case::{Blindable, FunctionToTest};
 use crate::utxo::asserts::tx_utils::{IndexType, Repr};
 
 pub enum AssetIdWithAmount {}
@@ -19,7 +20,7 @@ impl Blindable for AssetIdWithAmount {
     type Explicit = ([u8; 32], u64);
 
     /// `(asset commitment, amount commitment)`.
-    type Confidential = (Confidential, Confidential);
+    type Confidential = (Confidential1, Confidential1);
 
     const PROGRAM_NAME: &'static str = "utxo::asserts::asset_id_with_amount";
 
@@ -47,6 +48,10 @@ impl Blindable for AssetIdWithAmount {
             expected_amount_parity: 0,
             expected_conf_amount: [0; 32],
         }
+    }
+
+    fn function_index(witness: &AssetIdWithAmountWitness) -> u8 {
+        witness.function_index
     }
 
     fn position(witness: &mut AssetIdWithAmountWitness) -> (IndexType, &mut u32) {

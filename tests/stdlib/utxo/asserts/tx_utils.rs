@@ -1,13 +1,16 @@
 use std::str::FromStr;
 
 use simplex::simplicityhl::elements::bitcoin::PublicKey;
+use simplex::simplicityhl::elements::bitcoin::hashes::Hash;
 use simplex::simplicityhl::elements::confidential::{
     Asset, AssetBlindingFactor, Value, ValueBlindingFactor,
 };
-use simplex::simplicityhl::elements::secp256k1_zkp::Secp256k1;
-use simplex::simplicityhl::elements::{AssetId, OutPoint, Script, TxOut, TxOutSecrets, Txid};
+use simplex::simplicityhl::elements::{
+    AssetId, OutPoint, Script, TxOut, TxOutSecrets, Txid, WPubkeyHash,
+};
 use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
 
+use crate::common::confidential::blind;
 use crate::common::unit::blinded_output;
 
 pub const PROGRAM: u32 = 0;
@@ -21,6 +24,8 @@ pub const INPUT_COUNT: u32 = INPUTS.len() as u32;
 pub const OUTPUT_COUNT: u32 = OUTPUTS.len() as u32;
 /// An index that never exists.
 pub const MISSING: u32 = u32::MAX;
+/// The last input and output index of [`fuzz_tx`].
+pub const FUZZ_MAX_INDEX: u32 = 20;
 
 /// The inputs of [`reference_tx`] by index; [`PROGRAM`] is in the representation it is given.
 const INPUTS: [Repr; 5] = [
@@ -44,8 +49,12 @@ const OUTPUT_TAG: u8 = 0x20;
 const INPUT_AMOUNT: u64 = 1_000;
 const OUTPUT_AMOUNT: u64 = 2_000;
 
+/// The blinding factors of every blinded input, so that a test can commit to any asset and amount
+/// as an input would.
+const INPUT_ASSET_BF: [u8; 32] = [1; 32];
+const INPUT_VALUE_BF: [u8; 32] = [2; 32];
+
 const OP_1: u8 = 0x51;
-const OP_2: u8 = 0x52;
 
 /// Default blinding key, for outputs the unit runner blinds.
 const BLINDING_KEY: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
@@ -137,10 +146,52 @@ pub fn reference_tx(program: Repr) -> FinalTransaction {
     }
 
     for (index, repr) in (0..).zip(OUTPUTS) {
-        tx.add_output(output(repr, OUTPUT_TAG + index));
+        let tag = OUTPUT_TAG + index;
+
+        tx.add_output(output(repr, tag, OUTPUT_AMOUNT + u64::from(tag)));
     }
 
     tx
+}
+
+/// A balanced transaction for the fuzz engine, every input and output in the representation
+/// `repr`. Output `i` pays the asset and amount of input `FUZZ_MAX_INDEX - i`, so that each
+/// position holds a different entry.
+pub fn fuzz_tx(repr: Repr) -> FinalTransaction {
+    let mut tx = FinalTransaction::new();
+    let tags = (0..=FUZZ_MAX_INDEX).map(|index| INPUT_TAG + index as u8);
+
+    for tag in tags.clone() {
+        tx.add_input(input(repr, tag), None);
+    }
+
+    for tag in tags.rev() {
+        tx.add_output(output(repr, tag, INPUT_AMOUNT + u64::from(tag)));
+    }
+
+    tx
+}
+
+/// The asset and amount at `index`, read from the secrets of a blinded input.
+pub fn unblinded(tx: &FinalTransaction, index_type: IndexType, index: u32) -> (AssetId, u64) {
+    let index = usize::try_from(index).expect("a small index");
+
+    match index_type {
+        IndexType::Input => tx.inputs()[index]
+            .partial_input
+            .asset_and_amount()
+            .expect("an input with its secrets"),
+        IndexType::Output => {
+            let output = &tx.outputs()[index];
+
+            (output.asset, output.amount)
+        }
+    }
+}
+
+/// The commitments of an input with `asset` and `amount` that blinds both.
+pub fn blinded_input(asset: AssetId, amount: u64) -> (Asset, Value) {
+    blind(asset, amount, input_asset_bf(), input_value_bf())
 }
 
 /// SHA256 of the script at `index`. Input [`PROGRAM`] gets the program's script when it runs.
@@ -178,18 +229,17 @@ fn asset_id(tag: u8) -> AssetId {
 }
 
 fn input(repr: Repr, tag: u8) -> PartialInput {
-    let secp = Secp256k1::new();
     let asset = asset_id(tag);
     let amount = INPUT_AMOUNT + u64::from(tag);
 
     let asset_bf = if repr.blinds_asset() {
-        AssetBlindingFactor::from_slice(&[tag; 32]).expect("a valid factor")
+        input_asset_bf()
     } else {
         AssetBlindingFactor::zero()
     };
 
     let value_bf = if repr.blinds_amount() {
-        ValueBlindingFactor::from_slice(&[!tag; 32]).expect("a valid factor")
+        input_value_bf()
     } else {
         ValueBlindingFactor::zero()
     };
@@ -201,13 +251,14 @@ fn input(repr: Repr, tag: u8) -> PartialInput {
         asset,
     );
 
+    let (blinded_asset, blinded_value) = blind(asset, amount, asset_bf, value_bf);
+
     if repr.blinds_asset() {
-        utxo.txout.asset = Asset::new_confidential(&secp, asset, asset_bf);
+        utxo.txout.asset = blinded_asset;
     }
 
     if repr.blinds_amount() {
-        utxo.txout.value =
-            Value::new_confidential_from_assetid(&secp, amount, asset, value_bf, asset_bf);
+        utxo.txout.value = blinded_value;
     }
 
     if repr != Repr::Explicit {
@@ -217,12 +268,18 @@ fn input(repr: Repr, tag: u8) -> PartialInput {
     PartialInput::new(utxo)
 }
 
-fn output(repr: Repr, tag: u8) -> PartialOutput {
-    let output = PartialOutput::new(
-        Script::from(vec![OP_2, tag]),
-        OUTPUT_AMOUNT + u64::from(tag),
-        asset_id(tag),
-    );
+fn input_asset_bf() -> AssetBlindingFactor {
+    AssetBlindingFactor::from_slice(&INPUT_ASSET_BF).expect("a valid factor")
+}
+
+fn input_value_bf() -> ValueBlindingFactor {
+    ValueBlindingFactor::from_slice(&INPUT_VALUE_BF).expect("a valid factor")
+}
+
+fn output(repr: Repr, tag: u8, amount: u64) -> PartialOutput {
+    // The engine blinds only outputs that pay an address.
+    let script = Script::new_v0_wpkh(&WPubkeyHash::from_byte_array([tag; 20]));
+    let output = PartialOutput::new(script, amount, asset_id(tag));
 
     if repr == Repr::Confidential {
         output.with_blinding_key(blinding_key())
