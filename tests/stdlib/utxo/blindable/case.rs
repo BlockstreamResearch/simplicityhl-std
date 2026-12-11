@@ -4,7 +4,7 @@ use simplex::simplicityhl::elements::TxOut;
 use simplex::transaction::FinalTransaction;
 
 use crate::common::case::DispatchCase;
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::utxo::tx_utils::{IndexType, Repr};
 
 /// `(parity, x)` of a commitment, as a `Confidential1` of the contract.
 pub type Confidential = (u8, [u8; 32]);
@@ -256,7 +256,7 @@ impl<B: Blindable> DispatchCase for Case<B> {
 /// **Remove a scenario:** delete its generic function and its name from every list.
 ///
 /// The names in the scenario lists must match the generic function names exactly; each stub
-/// calls `$crate::utxo::asserts::blindable::unit::<name>::<$blindable>(FunctionToTest::<variant>)`.
+/// calls `$crate::utxo::blindable::unit::<name>::<$blindable>(FunctionToTest::<variant>)`.
 ///
 /// The first rule fans a `blindable_unit_tests!($blindable)` call out to the internal `@stamp`
 /// rule, which emits one `mod` per function and one `#[test]` stub per scenario in its list.
@@ -292,8 +292,8 @@ macro_rules! blindable_unit_tests {
                 $(
                     #[test]
                     fn $scenario() {
-                        $crate::utxo::asserts::blindable::unit::$scenario::<$blindable>(
-                            $crate::utxo::asserts::blindable::case::FunctionToTest::$function,
+                        $crate::utxo::blindable::unit::$scenario::<$blindable>(
+                            $crate::utxo::blindable::case::FunctionToTest::$function,
                         );
                     }
                 )*
@@ -335,7 +335,7 @@ macro_rules! blindable_unit_tests {
 /// calls it.
 ///
 /// The names in the `other` list must match the generic function names exactly; each stub
-/// calls `$crate::utxo::asserts::blindable::fuzz::<name>::<$blindable>(&context)`.
+/// calls `$crate::utxo::blindable::fuzz::<name>::<$blindable>(&context)`.
 ///
 /// The first rule fans a `blindable_fuzz_tests!($blindable)` call out to the internal `@stamp`
 /// rule, which emits one `#[simplex::fuzz]` stub per entry in the `matches` and `other` lists.
@@ -367,9 +367,9 @@ macro_rules! blindable_fuzz_tests {
         $(
             #[simplex::fuzz]
             fn $name(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::matches::<$blindable>(
+                $crate::utxo::blindable::fuzz::matches::<$blindable>(
                     &context,
-                    $crate::utxo::asserts::blindable::case::FunctionToTest::$function,
+                    $crate::utxo::blindable::case::FunctionToTest::$function,
                 );
             }
         )*
@@ -377,7 +377,7 @@ macro_rules! blindable_fuzz_tests {
         $(
             #[simplex::fuzz]
             fn $scenario(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::$scenario::<$blindable>(&context);
+                $crate::utxo::blindable::fuzz::$scenario::<$blindable>(&context);
             }
         )*
     };

@@ -8,8 +8,8 @@ use crate::common::fuzz::{FuzzConfig, accepts_with, rejects_with};
 use crate::common::utxo_helper::fuzz::{
     MAX_UTXO_INDEX, create_confidential_transaction, create_explicit_transaction,
 };
-use crate::utxo::asserts::blindable::case::{Blindable, Case, Expected, FunctionToTest, Witness};
-use crate::utxo::asserts::tx_utils::{IndexType, PROGRAM, txout};
+use crate::utxo::blindable::case::{Blindable, Case, Expected, FunctionToTest, Witness};
+use crate::utxo::tx_utils::{IndexType, PROGRAM, txout};
 
 /// `function` passes on the value of the entry it names, wherever the mutations moved it.
 pub fn matches<B: Blindable>(context: &TestContext<FuzzMode>, function: FunctionToTest) {

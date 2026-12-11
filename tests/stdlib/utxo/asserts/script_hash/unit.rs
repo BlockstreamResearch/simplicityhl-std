@@ -4,8 +4,8 @@ use simplex::transaction::FinalTransaction;
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::{AssertFailed, PrunedBranch};
 use crate::utxo::asserts::script_hash::case::{self, Case};
-use crate::utxo::asserts::tx_utils::IndexType::{Input, Output};
-use crate::utxo::asserts::tx_utils::{
+use crate::utxo::tx_utils::IndexType::{Input, Output};
+use crate::utxo::tx_utils::{
     EXPLICIT, INPUT_COUNT, MISSING, OUTPUT_COUNT, PROGRAM, Repr, reference_tx, script_hash,
 };
 

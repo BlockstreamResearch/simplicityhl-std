@@ -6,8 +6,8 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::asset_id::derived_asset_i
 };
 
 use crate::common::utxo_helper::decode_point;
-use crate::utxo::asserts::blindable::case::{Blindable, Confidential, FunctionToTest};
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::utxo::blindable::case::{Blindable, Confidential, FunctionToTest};
+use crate::utxo::tx_utils::{IndexType, Repr};
 
 pub enum AssetId {}
 
