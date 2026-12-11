@@ -6,10 +6,10 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::asset_id_with_amount::der
 };
 
 use crate::common::confidential::Confidential1;
-use crate::utxo::asserts::amount::case::Amount;
-use crate::utxo::asserts::asset_id::case::AssetId;
 use crate::utxo::blindable::case::{Blindable, FunctionToTest};
-use crate::utxo::tx_utils::{IndexType, Repr};
+use crate::utxo::tx_utils::{
+    IndexType, Repr, confidential_amount, confidential_asset_id, explicit_amount, explicit_asset_id,
+};
 
 pub enum AssetIdWithAmount {}
 
@@ -75,10 +75,10 @@ impl Blindable for AssetIdWithAmount {
     }
 
     fn explicit(txout: &TxOut) -> Self::Explicit {
-        (AssetId::explicit(txout), Amount::explicit(txout))
+        (explicit_asset_id(txout), explicit_amount(txout))
     }
 
     fn confidential(txout: &TxOut) -> Self::Confidential {
-        (AssetId::confidential(txout), Amount::confidential(txout))
+        (confidential_asset_id(txout), confidential_amount(txout))
     }
 }
