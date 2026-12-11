@@ -5,9 +5,8 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::asset_id::derived_asset_i
     AssetIdArguments, AssetIdWitness,
 };
 
-use crate::common::utxo_helper::decode_point;
 use crate::utxo::blindable::case::{Blindable, Confidential, FunctionToTest};
-use crate::utxo::tx_utils::{IndexType, Repr};
+use crate::utxo::tx_utils::{IndexType, Repr, confidential_asset_id, explicit_asset_id};
 
 pub enum AssetId {}
 
@@ -52,16 +51,10 @@ impl Blindable for AssetId {
     }
 
     fn explicit(txout: &TxOut) -> [u8; 32] {
-        txout
-            .asset
-            .explicit()
-            .expect("an explicit asset")
-            .to_byte_array()
+        explicit_asset_id(txout)
     }
 
     fn confidential(txout: &TxOut) -> Confidential {
-        let generator = txout.asset.commitment().expect("a confidential asset");
-
-        decode_point(generator.serialize())
+        confidential_asset_id(txout)
     }
 }

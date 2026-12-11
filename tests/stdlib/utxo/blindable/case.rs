@@ -64,7 +64,7 @@ impl FunctionToTest {
     }
 }
 
-/// The part of an input or output one test program asserts, which can be explicit or blinded,
+/// The part of an input or output one test program checks, which can be explicit or blinded,
 /// and where its witness carries it.
 pub trait Blindable: 'static {
     type Program: FuzzProgramTrait;

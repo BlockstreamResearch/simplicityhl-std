@@ -9,6 +9,7 @@ use simplex::simplicityhl::elements::{AssetId, OutPoint, Script, TxOut, TxOutSec
 use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
 
 use crate::common::unit::blinded_output;
+use crate::common::utxo_helper::decode_point;
 
 pub const PROGRAM: u32 = 0;
 /// An explicit input and an explicit output.
@@ -170,6 +171,34 @@ pub fn txout(tx: &FinalTransaction, index_type: IndexType, index: u32) -> TxOut 
             txout
         }
     }
+}
+
+/// Panics when the amount of `txout` is confidential.
+pub fn explicit_amount(txout: &TxOut) -> u64 {
+    txout.value.explicit().expect("an explicit amount")
+}
+
+/// `(parity, x)` of the amount commitment. Panics when the amount of `txout` is explicit.
+pub fn confidential_amount(txout: &TxOut) -> (u8, [u8; 32]) {
+    let commitment = txout.value.commitment().expect("a confidential amount");
+
+    decode_point(commitment.serialize())
+}
+
+/// Panics when the asset of `txout` is confidential.
+pub fn explicit_asset_id(txout: &TxOut) -> [u8; 32] {
+    txout
+        .asset
+        .explicit()
+        .expect("an explicit asset")
+        .to_byte_array()
+}
+
+/// `(parity, x)` of the asset generator. Panics when the asset of `txout` is explicit.
+pub fn confidential_asset_id(txout: &TxOut) -> (u8, [u8; 32]) {
+    let generator = txout.asset.commitment().expect("a confidential asset");
+
+    decode_point(generator.serialize())
 }
 
 /// An asset whose bytes are not all equal, so that a byte order mistake shows.
