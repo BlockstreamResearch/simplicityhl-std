@@ -1,4 +1,3 @@
-use primitive_types::U256;
 use rand::Rng;
 
 use simplex::program::Program;
@@ -13,10 +12,11 @@ use simplex::transaction::UTXO;
 
 use simplex::utils;
 
+use crate::common::confidential::decode_point;
 use crate::common::core::IssuanceParams;
 use crate::common::core::tweak_script;
 use crate::common::core::{send_blinded, send_explicit, send_issued};
-use crate::common::helper::generate_u256;
+
 pub const DEFAULT_SEND_AMOUNT: u64 = 50;
 
 /// The funding transaction holds around 10^16 satoshis, so 10_000 is used
@@ -209,11 +209,8 @@ fn get_asset_id_amount_from_conf_utxo(conf_utxo: UTXO) -> anyhow::Result<Confide
     // 0x0b = 00001011 & 1 = 1
     // 0x08 = 00001000 & 1 = 0
     // 0x09 = 00001001 & 1 = 1
-    let asset_parity_bit = confidential_asset[0] & 1;
-    let amount_parity_bit = confidential_amount[0] & 1;
-
-    let asset_id: [u8; 32] = confidential_asset[1..33].try_into()?;
-    let amount: [u8; 32] = confidential_amount[1..33].try_into()?;
+    let (asset_parity_bit, asset_id) = decode_point(confidential_asset.as_slice().try_into()?);
+    let (amount_parity_bit, amount) = decode_point(confidential_amount.as_slice().try_into()?);
 
     Ok((
         ConfidentialAssetId {
@@ -238,24 +235,6 @@ pub fn search_utxo_by_txid(txid: &Txid, utxos: &[UTXO]) -> anyhow::Result<UTXO> 
         .find(|utxo| utxo.outpoint == outpoint)
         .cloned()
         .ok_or_else(|| anyhow::anyhow!("Missing utxo with id: {txid}"))
-}
-
-pub fn generate_different_amounts() -> (u64, u64) {
-    let some_u = random_expected_amount();
-    let mut other_u = random_expected_amount();
-
-    while other_u == some_u {
-        other_u = random_expected_amount();
-    }
-
-    (some_u, other_u)
-}
-
-pub fn generate_random_confidential() -> (u8, [u8; 32]) {
-    let parity_bit = rand::thread_rng().gen_range(0..=1);
-    let asset = generate_u256(U256::zero(), U256::MAX).to_big_endian();
-
-    (parity_bit, asset)
 }
 
 pub fn create_funding_utxo_for_issue(context: &simplex::TestContext) -> anyhow::Result<Txid> {

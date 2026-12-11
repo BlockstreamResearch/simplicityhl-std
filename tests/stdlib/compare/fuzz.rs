@@ -4,10 +4,11 @@ use simplex::fuzz::proptest::prelude::any;
 use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::{FuzzMode, TestContext};
 
+use crate::common::confidential::{Amount1, Confidential1};
 use crate::common::fuzz::{accepts, arb_distinct, arb_distinct_near, rejects};
 use crate::common::numerics::{U256, Uint, u256};
 use crate::common::u256_wrapper::U256Wrapper;
-use crate::compare::case::{self, Amount1, Confidential1};
+use crate::compare::case;
 
 fn arb_u1() -> impl Strategy<Value = u8> {
     any::<bool>().prop_map(u8::from)
