@@ -1,5 +1,10 @@
 use simplex::program::{Program, ProgramError, ProgramTrait};
 use simplex::provider::SimplicityNetwork;
+use simplex::simplicityhl::elements::confidential::{
+    Asset, AssetBlindingFactor, Value, ValueBlindingFactor,
+};
+use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
+use simplex::simplicityhl::elements::secp256k1_zkp::Secp256k1;
 use simplex::simplicityhl::elements::{OutPoint, Script, Txid};
 use simplex::simplicityhl::simplicity::bit_machine::ExecutionError;
 use simplex::simplicityhl::{WitnessValues, elements};
@@ -20,11 +25,55 @@ pub fn run(
     let network = SimplicityNetwork::default_regtest();
     let witness = witness.into();
 
-    let (pst, _) = unit_transaction(program, witness.clone(), tx, network)
-        .extract_pst()
-        .expect("the unit transaction is explicit");
+    let ft = unit_transaction(program, witness.clone(), tx, network);
+    let (mut pst, _) = ft.extract_pst().expect("the unit transaction is explicit");
+
+    commit_blinded_outputs(&ft, &mut pst);
 
     program.execute(&pst, &witness, 0, &network).map(|_| ())
+}
+
+/// The blinding factors the unit runner commits output `index` with, when it has a blinding key.
+fn output_blinding_factors(index: usize) -> (AssetBlindingFactor, ValueBlindingFactor) {
+    let tag = u8::try_from(index).expect("a unit transaction has few outputs") + 1;
+
+    (
+        AssetBlindingFactor::from_slice(&[tag; 32]).expect("a valid asset blinding factor"),
+        ValueBlindingFactor::from_slice(&[tag | 0x80; 32]).expect("a valid value blinding factor"),
+    )
+}
+
+/// The asset and amount commitments of output `index` that has a blinding key, as the unit
+/// runner makes them: with [`output_blinding_factors`], so a test can know them in advance.
+pub fn blinded_output(output: &PartialOutput, index: usize) -> (Asset, Value) {
+    let secp = Secp256k1::new();
+    let (asset_bf, value_bf) = output_blinding_factors(index);
+
+    (
+        Asset::new_confidential(&secp, output.asset, asset_bf),
+        Value::new_confidential_from_assetid(
+            &secp,
+            output.amount,
+            output.asset,
+            value_bf,
+            asset_bf,
+        ),
+    )
+}
+
+/// Replaces the explicit asset and amount of every output that has a blinding key with
+/// [`blinded_output`]. The program only reads the commitments, so no proofs are needed.
+fn commit_blinded_outputs(ft: &FinalTransaction, pst: &mut PartiallySignedTransaction) {
+    for (index, (output, pst_output)) in ft.outputs().iter().zip(pst.outputs_mut()).enumerate() {
+        if output.blinding_key.is_none() {
+            continue;
+        }
+
+        let (asset, value) = blinded_output(output, index);
+
+        pst_output.asset_comm = asset.commitment();
+        pst_output.amount_comm = value.commitment();
+    }
 }
 
 /// A case that fails before the program runs (e.g. a malformed witness) panics instead of
@@ -90,7 +139,9 @@ fn unit_transaction(
 
     match ft.inputs_mut().first_mut() {
         Some(first) => {
-            first.partial_input = input;
+            // Lock input spends with the program's script and keep its asset, amount and secrets,
+            // so that a case can make the spent input confidential.
+            first.partial_input.witness_utxo.script_pubkey = input.witness_utxo.script_pubkey;
             first.program_input = Some(program_input);
         }
         None => ft.add_program_input(input, program_input, None),

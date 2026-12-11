@@ -1,0 +1,79 @@
+use simplex::simplicityhl::elements::TxOut;
+
+use simplicityhl_std::artifacts::tests::utxo::getters::asset_id_with_amount::AssetIdWithAmountProgram;
+use simplicityhl_std::artifacts::tests::utxo::getters::asset_id_with_amount::derived_asset_id_with_amount::{
+    AssetIdWithAmountArguments, AssetIdWithAmountWitness,
+};
+
+use crate::utxo::blindable::case::{Blindable, Confidential, FunctionToTest};
+use crate::utxo::tx_utils::{
+    IndexType, Repr, confidential_amount, confidential_asset_id, explicit_amount, explicit_asset_id,
+};
+
+pub enum AssetIdWithAmount {}
+
+impl Blindable for AssetIdWithAmount {
+    type Program = AssetIdWithAmountProgram;
+
+    /// `(asset ID, amount)`.
+    type Explicit = ([u8; 32], u64);
+
+    /// `(asset commitment, amount commitment)`.
+    type Confidential = (Confidential, Confidential);
+
+    const PROGRAM_NAME: &'static str = "utxo::getters::asset_id_with_amount";
+
+    // An input with an explicit asset and a confidential amount, or the other way round, is in neither.
+    const EXPLICIT: &'static [Repr] = &[Repr::Explicit];
+    const CONFIDENTIAL: &'static [Repr] = &[Repr::Confidential];
+
+    fn arguments() -> AssetIdWithAmountArguments {
+        AssetIdWithAmountArguments {}
+    }
+
+    fn witness(
+        function: FunctionToTest,
+        index_type: IndexType,
+        index: u32,
+    ) -> AssetIdWithAmountWitness {
+        AssetIdWithAmountWitness {
+            function_index: function as u8,
+            index,
+            is_input_index: index_type.is_input(),
+            expected_asset: [0; 32],
+            expected_asset_parity: 0,
+            expected_conf_asset: [0; 32],
+            expected_amount: 0,
+            expected_amount_parity: 0,
+            expected_conf_amount: [0; 32],
+        }
+    }
+
+    fn position(witness: &mut AssetIdWithAmountWitness) -> (IndexType, &mut u32) {
+        (
+            IndexType::from_is_input(witness.is_input_index),
+            &mut witness.index,
+        )
+    }
+
+    fn set_explicit(witness: &mut AssetIdWithAmountWitness, (asset, amount): Self::Explicit) {
+        witness.expected_asset = asset;
+        witness.expected_amount = amount;
+    }
+
+    fn set_confidential(
+        witness: &mut AssetIdWithAmountWitness,
+        (asset, amount): Self::Confidential,
+    ) {
+        (witness.expected_asset_parity, witness.expected_conf_asset) = asset;
+        (witness.expected_amount_parity, witness.expected_conf_amount) = amount;
+    }
+
+    fn explicit(txout: &TxOut) -> Self::Explicit {
+        (explicit_asset_id(txout), explicit_amount(txout))
+    }
+
+    fn confidential(txout: &TxOut) -> Self::Confidential {
+        (confidential_asset_id(txout), confidential_amount(txout))
+    }
+}
