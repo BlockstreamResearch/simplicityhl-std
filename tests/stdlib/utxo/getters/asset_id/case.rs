@@ -1,0 +1,60 @@
+use simplex::simplicityhl::elements::TxOut;
+
+use simplicityhl_std::artifacts::tests::utxo::getters::asset_id::AssetIdProgram;
+use simplicityhl_std::artifacts::tests::utxo::getters::asset_id::derived_asset_id::{
+    AssetIdArguments, AssetIdWitness,
+};
+
+use crate::utxo::blindable::case::{Blindable, Confidential, FunctionToTest};
+use crate::utxo::tx_utils::{IndexType, Repr, confidential_asset_id, explicit_asset_id};
+
+pub enum AssetId {}
+
+impl Blindable for AssetId {
+    type Program = AssetIdProgram;
+    type Explicit = [u8; 32];
+    type Confidential = Confidential;
+
+    const PROGRAM_NAME: &'static str = "utxo::getters::asset_id";
+    const EXPLICIT: &'static [Repr] = &[Repr::Explicit, Repr::ConfidentialAmount];
+    const CONFIDENTIAL: &'static [Repr] = &[Repr::Confidential, Repr::ConfidentialAsset];
+
+    fn arguments() -> AssetIdArguments {
+        AssetIdArguments {}
+    }
+
+    fn witness(function: FunctionToTest, index_type: IndexType, index: u32) -> AssetIdWitness {
+        AssetIdWitness {
+            function_index: function as u8,
+            index,
+            is_input_index: index_type.is_input(),
+            expected: [0; 32],
+            expected_parity: 0,
+            expected_conf: [0; 32],
+        }
+    }
+
+    fn position(witness: &mut AssetIdWitness) -> (IndexType, &mut u32) {
+        (
+            IndexType::from_is_input(witness.is_input_index),
+            &mut witness.index,
+        )
+    }
+
+    fn set_explicit(witness: &mut AssetIdWitness, expected: [u8; 32]) {
+        witness.expected = expected;
+    }
+
+    fn set_confidential(witness: &mut AssetIdWitness, (parity, x): Confidential) {
+        witness.expected_parity = parity;
+        witness.expected_conf = x;
+    }
+
+    fn explicit(txout: &TxOut) -> [u8; 32] {
+        explicit_asset_id(txout)
+    }
+
+    fn confidential(txout: &TxOut) -> Confidential {
+        confidential_asset_id(txout)
+    }
+}
