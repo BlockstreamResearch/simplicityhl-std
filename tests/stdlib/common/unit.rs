@@ -32,7 +32,7 @@ pub fn run(
 
     commit_blinded_outputs(&ft, &mut pst);
 
-    program.execute(&pst, &witness, 0, &network).map(|_| ())
+    program.finalize(&pst, &witness, 0, &network).map(|_| ())
 }
 
 /// The blinding factors the unit runner commits output `index` with, when it has a blinding key.
@@ -88,14 +88,14 @@ pub fn check_in(program: &Program, witness: impl Into<WitnessValues>, tx: UnitTx
 fn outcome(result: Result<(), ProgramError>) -> Result<Expect, ProgramError> {
     let execution = match result {
         Ok(()) => return Ok(Expect::Ok),
-        Err(ProgramError::Pruning(execution) | ProgramError::Execution(execution)) => execution,
+        Err(ProgramError::Pruning(execution)) => execution,
         Err(other) => return Err(other),
     };
 
     match execution {
         ExecutionError::JetFailed(_) => Ok(Expect::AssertFailed),
         ExecutionError::ReachedPrunedBranch(_) => Ok(Expect::PrunedBranch),
-        other => Err(ProgramError::Execution(other)),
+        other => Err(ProgramError::Pruning(other)),
     }
 }
 
