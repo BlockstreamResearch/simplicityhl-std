@@ -10,6 +10,7 @@
 - Fuzz tests for asserts and `OP_RETURN` functions.
 - Fuzz tests for `AssetId` and `Amount` asserts and getters.
 - Fuzz tests for issuance getters.
+- Unit and fuzz tests for `enforce_relative_distance` and `enforce_relative_duration`.
 - Fuzz tests for `u1`–`u256` math, `mul_div`, conversion and bit functions, and for `u128`, `u256` comparison and arithmetic primitives.
 - `enforce_relative_distance` and `enforce_relative_duration`, replacements for the deprecated `jet::check_lock_distance` and `jet::check_lock_duration`.
 - Functions for retrieving issuance and reissuance information.
