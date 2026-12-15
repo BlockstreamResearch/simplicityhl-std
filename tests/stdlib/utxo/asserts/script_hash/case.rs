@@ -6,7 +6,7 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::script_hash::derived_scri
 };
 
 use crate::common::case::DispatchCase;
-use crate::utxo::asserts::tx_utils::IndexType;
+use crate::utxo::tx_utils::IndexType;
 
 pub const PROGRAM_NAME: &str = "utxo::asserts::script_hash";
 

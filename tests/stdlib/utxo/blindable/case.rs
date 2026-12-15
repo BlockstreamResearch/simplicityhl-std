@@ -4,7 +4,7 @@ use simplex::simplicityhl::elements::TxOut;
 use simplex::transaction::FinalTransaction;
 
 use crate::common::case::DispatchCase;
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::utxo::tx_utils::{IndexType, Repr};
 
 pub type Witness<B> = <<B as Blindable>::Program as ProgramSchema>::Witness;
 
@@ -69,7 +69,7 @@ impl FunctionToTest {
     }
 }
 
-/// The part of an input or output one test program asserts, which can be explicit or blinded,
+/// The part of an input or output one test program checks, which can be explicit or blinded,
 /// and where its witness carries it.
 pub trait Blindable: 'static {
     type Program: FuzzProgramTrait;
@@ -103,7 +103,7 @@ pub trait Blindable: 'static {
     fn confidential(txout: &TxOut) -> Self::Confidential;
 }
 
-/// A value the asserts compare.
+/// A value the test programs compare.
 pub trait Wrong: Copy + 'static {
     /// Values that differ from `self` in exactly one component.
     fn wrong(self) -> Vec<Self>;
@@ -270,7 +270,7 @@ impl<B: Blindable> DispatchCase for Case<B> {
 /// **Remove a scenario:** delete its generic function and its name from every list.
 ///
 /// The names in the scenario lists must match the generic function names exactly; each stub
-/// calls `$crate::utxo::asserts::blindable::unit::<name>::<$blindable>(FunctionToTest::<variant>)`.
+/// calls `$crate::utxo::blindable::unit::<name>::<$blindable>(FunctionToTest::<variant>)`.
 ///
 /// The first rule fans a `blindable_unit_tests!($blindable)` call out to the internal `@stamp`
 /// rule, which emits one `mod` per function and one `#[test]` stub per scenario in its list.
@@ -306,8 +306,8 @@ macro_rules! blindable_unit_tests {
                 $(
                     #[test]
                     fn $scenario() {
-                        $crate::utxo::asserts::blindable::unit::$scenario::<$blindable>(
-                            $crate::utxo::asserts::blindable::case::FunctionToTest::$function,
+                        $crate::utxo::blindable::unit::$scenario::<$blindable>(
+                            $crate::utxo::blindable::case::FunctionToTest::$function,
                         );
                     }
                 )*
@@ -385,9 +385,9 @@ macro_rules! blindable_fuzz_tests {
         $(
             #[simplex::fuzz]
             fn $name(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::$scenario::<$blindable>(
+                $crate::utxo::blindable::fuzz::$scenario::<$blindable>(
                     &context,
-                    $crate::utxo::asserts::blindable::case::FunctionToTest::$function,
+                    $crate::utxo::blindable::case::FunctionToTest::$function,
                 );
             }
         )*
@@ -395,7 +395,7 @@ macro_rules! blindable_fuzz_tests {
         $(
             #[simplex::fuzz]
             fn $other(context: simplex::TestContext<simplex::FuzzMode>) {
-                $crate::utxo::asserts::blindable::fuzz::$other::<$blindable>(&context);
+                $crate::utxo::blindable::fuzz::$other::<$blindable>(&context);
             }
         )*
     };

@@ -5,9 +5,9 @@ use simplicityhl_std::artifacts::tests::utxo::asserts::amount::derived_amount::{
     AmountArguments, AmountWitness,
 };
 
-use crate::common::confidential::{Confidential1, decode_point};
-use crate::utxo::asserts::blindable::case::{Blindable, FunctionToTest};
-use crate::utxo::asserts::tx_utils::{IndexType, Repr};
+use crate::common::confidential::Confidential1;
+use crate::utxo::blindable::case::{Blindable, FunctionToTest};
+use crate::utxo::tx_utils::{IndexType, Repr, confidential_amount, explicit_amount};
 
 pub enum Amount {}
 
@@ -56,12 +56,10 @@ impl Blindable for Amount {
     }
 
     fn explicit(txout: &TxOut) -> u64 {
-        txout.value.explicit().expect("an explicit amount")
+        explicit_amount(txout)
     }
 
     fn confidential(txout: &TxOut) -> Confidential1 {
-        let commitment = txout.value.commitment().expect("a confidential amount");
-
-        decode_point(commitment.serialize())
+        confidential_amount(txout)
     }
 }
