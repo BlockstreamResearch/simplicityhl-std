@@ -539,6 +539,90 @@
     "description": "Check if two `TokenAmount1` values are equal."
   },
   {
+    "simplicityhl_name": "assert_kind_of_issuance",
+    "section": "Issuance asserts",
+    "input_type": "u32, Option<bool>",
+    "output_type": "()",
+    "description": "Assert that the kind of issuance of the input at the given index equals `expected_kind`. `Some(false)` is a new issuance, `Some(true)` is a reissuance, `None` means no issuance or reissuance or a nonexistent input.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_issuance",
+    "section": "Issuance asserts",
+    "input_type": "u32",
+    "output_type": "()",
+    "description": "Assert that the input at the given index exists and has a new issuance.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_reissuance",
+    "section": "Issuance asserts",
+    "input_type": "u32",
+    "output_type": "()",
+    "description": "Assert that the input at the given index exists and has a reissuance.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_issuance_asset_id",
+    "section": "Issuance asserts",
+    "input_type": "u32, ExplicitAsset",
+    "output_type": "()",
+    "description": "Assert that the id of the asset issued or reissued by the input equals `expected_id`.\n\n## Panics\nThe input does not exist or has no issuance or reissuance, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_reissuance_token",
+    "section": "Issuance asserts",
+    "input_type": "u32, ExplicitAsset",
+    "output_type": "()",
+    "description": "Assert that the id of the reissuance token of the input equals `expected_id`.\n\n## Panics\nThe input does not exist or has no issuance or reissuance, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_issuance_entropy",
+    "section": "Issuance asserts",
+    "input_type": "u32, u256",
+    "output_type": "()",
+    "description": "Assert that the issuance entropy of the input equals `expected_entropy`.\n\n## Panics\nThe input does not exist or has no issuance or reissuance, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_issuance_asset_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, Amount1",
+    "output_type": "()",
+    "description": "Assert that the possibly confidential asset amount of the issuance or reissuance of the input equals `expected_amount`.\n\n## Panics\nThe input does not exist or has no issuance or reissuance, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_confidential_issuance_asset_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, Confidential1",
+    "output_type": "()",
+    "description": "Assert that the confidential asset amount of the issuance or reissuance of the input equals `expected_amount`.\n\n## Panics\nThe input does not exist, has no issuance or reissuance, or its amount is explicit, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_explicit_issuance_asset_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, u64",
+    "output_type": "()",
+    "description": "Assert that the explicit asset amount of the issuance or reissuance of the input equals `expected_amount`.\n\n## Panics\nThe input does not exist, has no issuance or reissuance, or its amount is confidential, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_reissuance_token_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, TokenAmount1",
+    "output_type": "()",
+    "description": "Assert that the possibly confidential amount of the reissuance tokens of the input equals `expected_amount`. For a reissuance input the amount is `Right(0)`.\n\n## Panics\nThe input does not exist or has no issuance or reissuance, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_confidential_reissuance_token_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, Confidential1",
+    "output_type": "()",
+    "description": "Assert that the confidential amount of the reissuance tokens of the input equals `expected_amount`.\n\n## Panics\nThe input does not exist, has no issuance, is a reissuance, or its amount is explicit, or the assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_explicit_reissuance_token_amount",
+    "section": "Issuance asserts",
+    "input_type": "u32, u64",
+    "output_type": "()",
+    "description": "Assert that the explicit amount of the reissuance tokens of the input equals `expected_amount`. For a reissuance input the amount is 0.\n\n## Panics\nThe input does not exist, has no issuance or reissuance, or its amount is confidential, or the assertion fails."
+  },
+  {
     "simplicityhl_name": "kind_of_issuance",
     "section": "Issuance getters",
     "input_type": "u32",

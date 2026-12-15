@@ -54,6 +54,8 @@ simf/lib
 │   │   │   └── Functions for asserting `AssetId` in inputs and outputs.
 │   │   ├── asset_id_with_amount.simf
 │   │   │   └── Functions for asserting `Amount` and `AssetId` in inputs and outputs.
+│   │   ├── issuance.simf
+│   │   │   └── Functions for asserting issuance and reissuance information in inputs.
 │   │   └── script_hash.simf
 │   │       └── Functions for asserting hash of the scriptPubKey in inputs and outputs.
 │   ├── getters

@@ -130,7 +130,7 @@ pub fn check<C, T>(
     run(context, config, inputs, build, spec, false);
 }
 
-fn run<C, T>(
+pub fn run<C, T>(
     context: &TestContext<FuzzMode>,
     config: FuzzConfig<C>,
     inputs: impl Strategy<Value = T> + 'static,

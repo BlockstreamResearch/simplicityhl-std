@@ -1,0 +1,112 @@
+use crate::lib::utxo::asserts::issuance::{
+    assert_kind_of_issuance,
+    assert_issuance,
+    assert_reissuance,
+    assert_issuance_asset_id,
+    assert_reissuance_token,
+    assert_issuance_entropy,
+    assert_issuance_asset_amount,
+    assert_confidential_issuance_asset_amount,
+    assert_explicit_issuance_asset_amount,
+    assert_reissuance_token_amount,
+    assert_confidential_reissuance_token_amount,
+    assert_explicit_reissuance_token_amount
+};
+
+use crate::tests::support::dispatch::is_selected;
+
+fn main() {
+    let fn_idx: u8 = witness::FUNCTION_INDEX;
+    let input_index: u32 = witness::INPUT_INDEX;
+
+    let expected_kind: Option<bool> = witness::EXPECTED_KIND;
+    let expected_asset_or_entropy: u256 = witness::EXPECTED_U256;
+
+    let expected_amount: Amount1 = witness::EXPECTED_AMOUNT; // amount of token or asset
+    let expected_confidential_amount: Confidential1 = witness::EXPECTED_CONFIDENTIAL_AMOUNT; // confidential amount of token or asset
+    let expected_explicit_amount: u64 = witness::EXPECTED_EXPLICIT_AMOUNT; // explicit amount of token or asset
+
+    match is_selected(0, fn_idx) {
+        true => {
+            assert_kind_of_issuance(input_index, expected_kind);
+        },
+        false => (),
+    };
+
+    match is_selected(1, fn_idx) {
+        true => {
+            assert_issuance(input_index);
+        },
+        false => (),
+    };
+
+    match is_selected(2, fn_idx) {
+        true => {
+            assert_reissuance(input_index);
+        },
+        false => (),
+    };
+
+    match is_selected(3, fn_idx) {
+        true => {
+            assert_issuance_asset_id(input_index, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(4, fn_idx) {
+        true => {
+            assert_reissuance_token(input_index, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(5, fn_idx) {
+        true => {
+            assert_issuance_entropy(input_index, expected_asset_or_entropy);
+        },
+        false => (),
+    };
+
+    match is_selected(6, fn_idx) {
+        true => {
+            assert_issuance_asset_amount(input_index, expected_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(7, fn_idx) {
+        true => {
+            assert_confidential_issuance_asset_amount(input_index, expected_confidential_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(8, fn_idx) {
+        true => {
+            assert_explicit_issuance_asset_amount(input_index, expected_explicit_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(9, fn_idx) {
+        true => {
+            assert_reissuance_token_amount(input_index, expected_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(10, fn_idx) {
+        true => {
+            assert_confidential_reissuance_token_amount(input_index, expected_confidential_amount);
+        },
+        false => (),
+    };
+
+    match is_selected(11, fn_idx) {
+        true => {
+            assert_explicit_reissuance_token_amount(input_index, expected_explicit_amount);
+        },
+        false => (),
+    };
+}
