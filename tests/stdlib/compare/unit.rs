@@ -2,19 +2,8 @@ use simplex::either::Either;
 
 use crate::common::case::DispatchCase;
 use crate::common::core::Expect::AssertFailed;
-use crate::common::numerics::U256;
+use crate::common::unit::{first_byte_differs, last_byte_differs};
 use crate::compare::case;
-
-fn first_byte_differs(value: u8) -> U256 {
-    let mut v = [0; 32];
-    v[0] = value;
-    v
-}
-fn last_byte_differs(value: u8) -> U256 {
-    let mut v = [0; 32];
-    v[31] = value;
-    v
-}
 
 // 0. eq_confidential1
 #[test]

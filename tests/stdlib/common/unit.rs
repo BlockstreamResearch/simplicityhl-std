@@ -11,6 +11,7 @@ use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, Progra
 
 use crate::common::confidential::blind;
 use crate::common::core::Expect;
+use crate::common::numerics::U256;
 
 const AMOUNT: u64 = 1_000;
 const OP_PUSHNUM_1: elements::opcodes::All = elements::opcodes::all::OP_PUSHNUM_1;
@@ -140,4 +141,16 @@ fn unit_transaction(
     }
 
     ft
+}
+
+pub fn first_byte_differs(value: u8) -> U256 {
+    let mut v = [0; 32];
+    v[0] = value;
+    v
+}
+
+pub fn last_byte_differs(value: u8) -> U256 {
+    let mut v = [0; 32];
+    v[31] = value;
+    v
 }
