@@ -13,6 +13,7 @@ use crate::lib::asserts::{
     assert_eq_bool,
     assert_eq_amount1,
     assert_eq_token_amount1,
+    assert_eq_confidential1,
     assert_none_8,
     assert_none_16,
     assert_none_32,
@@ -21,7 +22,8 @@ use crate::lib::asserts::{
     assert_none_256,
     assert_none_bool,
     assert_none_amount1,
-    assert_none_token_amount1
+    assert_none_token_amount1,
+    assert_none_confidential1
 };
 use crate::lib::binary::not;
 use crate::lib::u128::bit::eq_128;
@@ -83,6 +85,13 @@ pub fn assert_eq_opt_bool(result: Option<bool>, expected: Option<bool>) {
     match expected {
         Some(e: bool) => assert_eq_bool(unwrap(result), e),
         None => assert_none_bool(result),
+    }
+}
+
+pub fn assert_eq_opt_confidential1(result: Option<Confidential1>, expected: Option<Confidential1>) {
+    match expected {
+        Some(e: Confidential1) => assert_eq_confidential1(unwrap(result), e),
+        None => assert_none_confidential1(result),
     }
 }
 
