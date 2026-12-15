@@ -138,9 +138,9 @@ fn get_issuance_asset_amount_matches_reference(context: TestContext<FuzzMode>) {
 
 // 7. get_confidential_issuance_asset_amount
 
+// Simplex only builds explicit issuance amounts, so every input fails before comparing.
 #[simplex::fuzz]
 fn get_confidential_issuance_asset_amount_rejects(context: TestContext<FuzzMode>) {
-    // Simplex only builds explicit issuance amounts, so every input fails before comparing.
     rejects_with(&context, reference_config(), arb_input_index(), |index| {
         case::get_confidential_issuance_asset_amount(index, ANY_CONFIDENTIAL)
     });

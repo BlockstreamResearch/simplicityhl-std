@@ -520,10 +520,9 @@ fn get_issuance_asset_amount_rejects_wrong_amount() {
 
 // 7. get_confidential_issuance_asset_amount
 
+// Simplex only builds explicit issuance amounts, so every input fails before comparing.
 #[test]
 fn get_confidential_issuance_asset_amount_explicit_amount() {
-    // Simplex only builds explicit issuance amounts, so every input fails before comparing.
-
     let issuance = ReferenceTxInput::Issuance;
     let issuance_with_token = ReferenceTxInput::IssuanceWithToken;
     let token_only = ReferenceTxInput::TokenOnly;
@@ -688,9 +687,9 @@ fn get_reissuance_token_amount_rejects_wrong_amount() {
 
 // 10. get_confidential_reissuance_token_amount
 
+// Simplex only builds explicit issuance amounts, so every input fails before comparing.
 #[test]
 fn get_confidential_reissuance_token_amount_explicit_amount() {
-    // Simplex only builds explicit issuance amounts, so no case reads a confidential one.
     let issuance = ReferenceTxInput::Issuance;
     let issuance_with_token = ReferenceTxInput::IssuanceWithToken;
     let token_only = ReferenceTxInput::TokenOnly;
@@ -714,7 +713,6 @@ fn get_confidential_reissuance_token_amount_explicit_amount() {
 
 #[test]
 fn get_confidential_reissuance_token_amount_no_issuance() {
-    // Simplex only builds explicit issuance amounts, so no case reads a confidential one.
     let program = ReferenceTxInput::Program;
     let plain = ReferenceTxInput::Plain;
 
