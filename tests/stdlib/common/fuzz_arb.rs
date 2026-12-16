@@ -1,16 +1,20 @@
 use std::fmt::Debug;
 use std::ops::{BitXor, Shl};
 
-use simplex::either::Either;
 use simplex::fuzz::proptest::prelude::any;
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 
-use crate::common::confidential::{Amount1, Confidential1};
+use crate::common::confidential::{Amount1, Confidential1, confidential_amount1, explicit_amount1};
 use crate::common::numerics::U256;
 use crate::common::u256_wrapper::U256Wrapper;
 use crate::common::uint::TestUint;
 use crate::uint::num::UintFuzz;
+
+/// An index up to `count`, the first one past the end, or any `u32`.
+pub fn arb_index(count: u32) -> impl Strategy<Value = u32> {
+    prop_oneof![0..=count, any::<u32>()]
+}
 
 /// Two different values.
 pub fn arb_distinct<T: PartialEq + Debug>(
@@ -49,11 +53,11 @@ pub fn arb_confidential1() -> impl Strategy<Value = Confidential1> {
 }
 
 pub fn arb_amount1_confidential() -> impl Strategy<Value = Amount1> {
-    arb_confidential1().prop_map(Either::Left)
+    arb_confidential1().prop_map(confidential_amount1)
 }
 
 pub fn arb_amount1_explicit() -> impl Strategy<Value = Amount1> {
-    u64::arb_any().prop_map(Either::Right)
+    u64::arb_any().prop_map(explicit_amount1)
 }
 
 /// Parity bit differs, commitment identical

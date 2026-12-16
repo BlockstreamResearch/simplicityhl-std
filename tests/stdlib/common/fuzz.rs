@@ -178,3 +178,22 @@ fn run<C, T>(
 
     engine.run();
 }
+
+/// The witness the program of `C` runs with in `case`.
+pub fn witness<C: DispatchCase>(case: &FuzzCase<'_>) -> WitnessOf<C>
+where
+    WitnessOf<C>: Clone,
+{
+    case.program::<C::Program>(C::PROGRAM_NAME)
+        .witness()
+        .clone()
+}
+
+/// [`Expect::Accept`] when `accept` holds, [`Expect::Reject`] otherwise.
+pub fn accept_if(accept: bool) -> Expect {
+    if accept {
+        Expect::Accept
+    } else {
+        Expect::Reject
+    }
+}
