@@ -161,6 +161,34 @@
     "description": "Assert that two `u256` values are equal.\n\n## Panics\nThe assertion fails."
   },
   {
+    "simplicityhl_name": "assert_eq_bool",
+    "section": "Asserts",
+    "input_type": "bool, bool",
+    "output_type": "()",
+    "description": "Assert that two `bool` values are equal.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_eq_confidential1",
+    "section": "Asserts",
+    "input_type": "Confidential1, Confidential1",
+    "output_type": "()",
+    "description": "Assert that two `Confidential1` values are equal.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_eq_amount1",
+    "section": "Asserts",
+    "input_type": "Amount1, Amount1",
+    "output_type": "()",
+    "description": "Assert that two `Amount1` values are equal.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_eq_token_amount1",
+    "section": "Asserts",
+    "input_type": "TokenAmount1, TokenAmount1",
+    "output_type": "()",
+    "description": "Assert that two `TokenAmount1` values are equal.\n\n## Panics\nThe assertion fails."
+  },
+  {
     "simplicityhl_name": "assert_none_1",
     "section": "Asserts",
     "input_type": "Option<u1>",
@@ -210,18 +238,32 @@
     "description": "Assert that the given `Option<u256>` is `None`.\n\n## Panics\nThe assertion fails."
   },
   {
-    "simplicityhl_name": "assert_eq_bool",
-    "section": "Asserts",
-    "input_type": "bool, bool",
-    "output_type": "()",
-    "description": "Assert that two `bool` values are equal.\n\n## Panics\nThe assertion fails."
-  },
-  {
     "simplicityhl_name": "assert_none_bool",
     "section": "Asserts",
     "input_type": "Option<bool>",
     "output_type": "()",
     "description": "Assert that the given `Option<bool>` is `None`.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_none_confidential1",
+    "section": "Asserts",
+    "input_type": "Option<Confidential1>",
+    "output_type": "()",
+    "description": "Assert that the given `Option<Confidential1>` is `None`.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_none_amount1",
+    "section": "Asserts",
+    "input_type": "Option<Amount1>",
+    "output_type": "()",
+    "description": "Assert that the given `Option<Amount1>` is `None`.\n\n## Panics\nThe assertion fails."
+  },
+  {
+    "simplicityhl_name": "assert_none_token_amount1",
+    "section": "Asserts",
+    "input_type": "Option<TokenAmount1>",
+    "output_type": "()",
+    "description": "Assert that the given `Option<TokenAmount1>` is `None`.\n\n## Panics\nThe assertion fails."
   },
   {
     "simplicityhl_name": "assert_explicit_asset_id_with_amount",

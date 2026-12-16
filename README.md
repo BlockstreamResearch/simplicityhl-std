@@ -70,7 +70,7 @@ simf/lib
 │   └── op_return.simf
 │       └── Utilities for detecting and enforcing `OP_RETURN` (null data) outputs.
 ├── asserts.simf
-│   └── Assertion helpers: `assert_eq_*` for uints and `bool`, plus `assert_none_*` for `Option`.
+│   └── Assertion helpers: `assert_eq_*` for uints, `Confidential1`, `Amount1`, `TokenAmount1` and `bool`, plus `assert_none_*` for `Option`.
 ├── binary.simf
 │   └── Basic binary logic operations: `and`, `or`, `not`, `xor`.
 ├── compare.simf
