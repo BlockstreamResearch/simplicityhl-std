@@ -2,11 +2,12 @@ use simplex::either::Either;
 
 use crate::common::case::DispatchCase;
 use crate::common::confidential::{Amount1, Confidential1};
-use crate::common::core::Expect::{AssertFailed, PrunedBranch};
+use crate::common::core::Expect::{AssertFailed, PrunedBranch}; 
 use crate::utxo::getters::issuance::case;
 use crate::utxo::getters::issuance::issuance_utils::{
-    ISSUANCE_AMOUNT, MISSING, REISSUANCE_AMOUNT, ReferenceTxInput, TOKEN_AMOUNT, reference_issuance,
+    ISSUANCE_AMOUNT, REISSUANCE_AMOUNT, ReferenceTxInput, TOKEN_AMOUNT, reference_issuance,
 };
+use crate::utxo::tx_utils::MISSING;
 
 const IS_ISSUANCE: bool = true;
 const NOT_ISSUANCE: bool = false;

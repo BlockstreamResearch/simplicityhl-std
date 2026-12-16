@@ -42,8 +42,8 @@ const OUTPUTS: [Repr; 3] = [Repr::Explicit, Repr::Explicit, Repr::Confidential];
 /// Each input and output takes its asset, amount, script and outpoint from its own tag: the
 /// input tags start here, and the output tags far enough above them that no two entries share
 /// a tag.
-const INPUT_TAG: u8 = 0x10;
-const OUTPUT_TAG: u8 = 0x20;
+pub const INPUT_TAG: u8 = 0x10;
+pub const OUTPUT_TAG: u8 = 0x20;
 
 /// The amounts inputs and outputs add their tag to.
 const INPUT_AMOUNT: u64 = 1_000;
@@ -54,7 +54,8 @@ const OUTPUT_AMOUNT: u64 = 2_000;
 const INPUT_ASSET_BF: [u8; 32] = [1; 32];
 const INPUT_VALUE_BF: [u8; 32] = [2; 32];
 
-const OP_1: u8 = 0x51;
+pub const OP_1: u8 = 0x51;
+pub const OP_2: u8 = 0x52;
 
 /// Default blinding key, for outputs the unit runner blinds.
 const BLINDING_KEY: &str = "0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798";
@@ -142,7 +143,9 @@ pub fn reference_tx(program: Repr) -> FinalTransaction {
     for (index, repr) in (0..).zip(INPUTS) {
         let repr = if index == PROGRAM { program } else { repr };
 
-        tx.add_input(input(repr, INPUT_TAG + index as u8), None);
+        let tag = INPUT_TAG + index as u8;
+
+        tx.add_input(input(repr, tag, asset_id(tag)), None);
     }
 
     for (index, repr) in (0..).zip(OUTPUTS) {
@@ -162,7 +165,7 @@ pub fn fuzz_tx(repr: Repr) -> FinalTransaction {
     let tags = (0..=FUZZ_MAX_INDEX).map(|index| INPUT_TAG + index as u8);
 
     for tag in tags.clone() {
-        tx.add_input(input(repr, tag), None);
+        tx.add_input(input(repr, tag, asset_id(tag)), None);
     }
 
     for tag in tags.rev() {
@@ -252,12 +255,17 @@ pub fn confidential_asset_id(txout: &TxOut) -> Confidential1 {
 }
 
 /// An asset whose bytes are not all equal, so that a byte order mistake shows.
-fn asset_id(tag: u8) -> AssetId {
+pub fn asset_id(tag: u8) -> AssetId {
     AssetId::from_byte_array(std::array::from_fn(|i| tag ^ i as u8))
 }
 
-fn input(repr: Repr, tag: u8) -> PartialInput {
-    let asset = asset_id(tag);
+/// An input of `asset` that spends outpoint `[tag; 32]:0`, locked by `OP_1 <tag>`, holding
+/// [`INPUT_AMOUNT`] plus `tag`.
+///
+/// `repr` picks which of the asset and the amount are blinded, always with the same input
+/// blinding factors. A blinded input carries its `TxOutSecrets`: the asset, the amount and
+/// both blinding factors in the clear.
+pub fn input(repr: Repr, tag: u8, asset: AssetId) -> PartialInput {
     let amount = INPUT_AMOUNT + u64::from(tag);
 
     let asset_bf = if repr.blinds_asset() {

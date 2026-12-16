@@ -1,12 +1,10 @@
 use simplex::either::Either;
-use simplex::simplicityhl::elements::confidential::{AssetBlindingFactor, ValueBlindingFactor};
-use simplex::simplicityhl::elements::{
-    AssetEntropy, AssetId, OutPoint, Script, TxOutSecrets, Txid,
-};
+use simplex::simplicityhl::elements::{AssetEntropy, AssetId, Script};
 use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput};
 
-use crate::common::confidential::{Amount1, blind};
+use crate::common::confidential::Amount1;
+use crate::utxo::tx_utils::{INPUT_TAG, MISSING, OP_2, Repr, asset_id, input};
 
 /// The asset a new issuance issues.
 pub const ISSUANCE_AMOUNT: u64 = 1_000;
@@ -14,18 +12,6 @@ pub const ISSUANCE_AMOUNT: u64 = 1_000;
 pub const TOKEN_AMOUNT: u64 = 100;
 /// The asset a reissuance issues again.
 pub const REISSUANCE_AMOUNT: u64 = 5_000;
-
-/// An index that never exists.
-pub const MISSING: u32 = u32::MAX;
-
-/// The amount of each input's own asset.
-const INPUT_AMOUNT: u64 = 2_000;
-
-/// Each input takes its asset, outpoint, script and blinding factors from its own tag.
-const INPUT_TAG: u8 = 0x10;
-
-const OP_1: u8 = 0x51;
-const OP_2: u8 = 0x52;
 
 /// The inputs of [`issuance_reference_tx`] by index.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -187,27 +173,17 @@ pub fn issuance_reference_tx() -> FinalTransaction {
 
 /// An explicit input of its own asset, except the reissuance, which spends a blinded reissuance
 /// token as Elements requires.
-fn partial_input(input: ReferenceTxInput) -> PartialInput {
-    let tag = input.tag();
-    let outpoint = OutPoint::new(Txid::from_byte_array([tag; 32]), 0);
-    let script = Script::from(vec![OP_1, tag]);
+fn partial_input(reference_input: ReferenceTxInput) -> PartialInput {
+    let tag = reference_input.tag();
 
-    if input != ReferenceTxInput::Reissuance {
-        let asset = AssetId::from_byte_array([tag; 32]);
-
-        return PartialInput::new(UTXO::explicit(outpoint, script, INPUT_AMOUNT, asset));
+    if reference_input != ReferenceTxInput::Reissuance {
+        return input(Repr::Explicit, tag, asset_id(tag));
     }
 
     let entropy = AssetEntropy::from_byte_array([tag; 32]);
     let token = AssetId::reissuance_token_from_entropy(entropy, false);
-    let asset_bf = AssetBlindingFactor::from_slice(&[tag; 32]).expect("a valid factor");
-    let value_bf = ValueBlindingFactor::from_slice(&[!tag; 32]).expect("a valid factor");
 
-    let mut utxo = UTXO::explicit(outpoint, script, 1, token);
-    (utxo.txout.asset, utxo.txout.value) = blind(token, 1, asset_bf, value_bf);
-    utxo.secrets = Some(TxOutSecrets::new(token, asset_bf, 1, value_bf));
-
-    PartialInput::new(utxo)
+    input(Repr::Confidential, tag, token)
 }
 
 #[test]
