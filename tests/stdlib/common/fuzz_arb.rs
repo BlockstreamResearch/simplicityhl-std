@@ -12,6 +12,11 @@ use crate::common::u256_wrapper::U256Wrapper;
 use crate::common::uint::TestUint;
 use crate::uint::num::UintFuzz;
 
+/// An index up to `count`, the first one past the end, or any `u32`.
+pub fn arb_index(count: u32) -> impl Strategy<Value = u32> {
+    prop_oneof![0..=count, any::<u32>()]
+}
+
 /// Two different values.
 pub fn arb_distinct<T: PartialEq + Debug>(
     values: impl Strategy<Value = T> + 'static,

@@ -1,15 +1,13 @@
-use simplex::fuzz::proptest::prelude::any;
-use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{Expect, FuzzCase, Mutations};
+use simplex::fuzz::{FuzzCase, Mutations};
 use simplex::{FuzzMode, TestContext};
 
-use simplicityhl_std::artifacts::tests::utxo::getters::issuance::IssuanceProgram as IssuanceTestProgram;
 use simplicityhl_std::artifacts::tests::utxo::getters::issuance::derived_issuance::IssuanceWitness as IssuanceTestWitness;
 
 use crate::common::confidential::Confidential1;
-use crate::common::fuzz::{FuzzConfig, accepts_with, check, rejects_with};
-use crate::utxo::getters::issuance::case::{self, Case, PROGRAM_NAME};
+use crate::common::fuzz::{FuzzConfig, accept_if, accepts_with, check, rejects_with, witness};
+use crate::common::fuzz_arb::arb_index;
+use crate::utxo::getters::issuance::case::{self, Case};
 use crate::utxo::getters::issuance::issuance_utils::{
     Issuance, ReferenceTxInput, issuance, issuance_reference_tx,
 };
@@ -27,22 +25,8 @@ fn issued(witness: &IssuanceTestWitness, case: &FuzzCase<'_>) -> Option<Issuance
     issuance(case.transaction(), witness.input_index)
 }
 
-fn witness(case: &FuzzCase<'_>) -> IssuanceTestWitness {
-    case.program::<IssuanceTestProgram>(PROGRAM_NAME)
-        .witness()
-        .clone()
-}
-
-fn accept_if(accept: bool) -> Expect {
-    if accept {
-        Expect::Accept
-    } else {
-        Expect::Reject
-    }
-}
-
 fn arb_input_index() -> impl Strategy<Value = u32> {
-    prop_oneof![0..=ReferenceTxInput::COUNT, any::<u32>()]
+    arb_index(ReferenceTxInput::COUNT)
 }
 
 // 0. kind_of_issuance
@@ -159,7 +143,7 @@ fn get_explicit_issuance_asset_amount_matches_reference(context: TestContext<Fuz
         config,
         arb_input_index(),
         |index| case::get_explicit_issuance_asset_amount(index, 0),
-        |case| accept_if(issued(&witness(case), case).is_some()),
+        |case| accept_if(issued(&witness::<Case>(case), case).is_some()),
     );
 }
 
@@ -200,6 +184,6 @@ fn get_explicit_reissuance_token_amount_matches_reference(context: TestContext<F
         config,
         arb_input_index(),
         |index| case::get_explicit_reissuance_token_amount(index, 0),
-        |case| accept_if(issued(&witness(case), case).is_some()),
+        |case| accept_if(issued(&witness::<Case>(case), case).is_some()),
     );
 }
