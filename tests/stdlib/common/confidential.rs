@@ -11,6 +11,10 @@ pub type Confidential1 = (u8, [u8; 32]);
 /// A blinded or an explicit amount, as an `Amount1` of the contract.
 pub type Amount1 = Either<Confidential1, u64>;
 
+/// A reissuance token amount, as a `TokenAmount1` of the contract.
+/// `TokenAmount1` and `Amount1` are interchangeable.
+pub type TokenAmount1 = Amount1;
+
 /// The `Amount1` of a blinded amount.
 pub fn confidential_amount1(confidential: Confidential1) -> Amount1 {
     Either::Left(confidential)

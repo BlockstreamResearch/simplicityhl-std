@@ -6,7 +6,7 @@ use simplicityhl_std::artifacts::tests::utxo::getters::issuance::derived_issuanc
 };
 
 use crate::common::case::DispatchCase;
-use crate::common::confidential::{Amount1, Confidential1};
+use crate::common::confidential::{Amount1, Confidential1, TokenAmount1};
 use crate::utxo::getters::issuance::issuance_utils::issuance_reference_tx;
 
 pub const PROGRAM_NAME: &str = "utxo::getters::issuance";
@@ -64,7 +64,7 @@ pub fn get_explicit_issuance_asset_amount(index: u32, expected: u64) -> Case {
     Case::new(FunctionToTest::GetExplicitIssuanceAssetAmount, index).expect_explicit(expected)
 }
 
-pub fn get_reissuance_token_amount(index: u32, expected: Option<Amount1>) -> Case {
+pub fn get_reissuance_token_amount(index: u32, expected: Option<TokenAmount1>) -> Case {
     Case::new(FunctionToTest::GetReissuanceTokenAmount, index).expect_amount(expected)
 }
 

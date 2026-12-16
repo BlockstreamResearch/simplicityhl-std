@@ -4,7 +4,7 @@ use simplicityhl_std::artifacts::tests::compare::derived_compare::{
 };
 
 use crate::common::case::DispatchCase;
-use crate::common::confidential::{Amount1, Confidential1, explicit_amount1};
+use crate::common::confidential::{Amount1, Confidential1, TokenAmount1, explicit_amount1};
 
 #[derive(Clone, Copy)]
 enum FunctionToTest {
@@ -21,7 +21,7 @@ pub fn eq_amount1(a: Amount1, b: Amount1, expected: bool) -> Case {
     Case::new(FunctionToTest::EqAmount1).amount(a, b, expected)
 }
 
-pub fn eq_token_amount1(a: Amount1, b: Amount1, expected: bool) -> Case {
+pub fn eq_token_amount1(a: TokenAmount1, b: TokenAmount1, expected: bool) -> Case {
     Case::new(FunctionToTest::EqTokenAmount1).amount(a, b, expected)
 }
 
