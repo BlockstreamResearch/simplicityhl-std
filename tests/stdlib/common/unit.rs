@@ -16,6 +16,9 @@ use crate::common::numerics::U256;
 const AMOUNT: u64 = 1_000;
 const OP_PUSHNUM_1: elements::opcodes::All = elements::opcodes::all::OP_PUSHNUM_1;
 
+/// The input the program of a unit transaction spends.
+pub const SPENT_INPUT: usize = 0;
+
 pub type UnitTx = Option<FinalTransaction>;
 
 pub fn run(
@@ -33,7 +36,34 @@ pub fn run(
 
     commit_blinded_outputs(&ft, &mut pst);
 
-    program.execute(&pst, &witness, 0, &network).map(|_| ())
+    program
+        .execute(&pst, &witness, SPENT_INPUT, &network)
+        .map(|_| ())
+}
+
+/// The transaction a case runs in when it gives none: [`default_input`] spent whole into one
+/// output.
+pub fn default_tx() -> FinalTransaction {
+    let mut ft = FinalTransaction::new();
+
+    ft.add_input(default_input(), None);
+    ft.add_output(PartialOutput::new(
+        Script::from(vec![OP_PUSHNUM_1.into_u8()]),
+        AMOUNT,
+        SimplicityNetwork::default_regtest().policy_asset(),
+    ));
+
+    ft
+}
+
+/// An explicit input of the policy asset, for a transaction that has none.
+fn default_input() -> PartialInput {
+    PartialInput::new(UTXO::explicit(
+        OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
+        Script::new(),
+        AMOUNT,
+        SimplicityNetwork::default_regtest().policy_asset(),
+    ))
 }
 
 /// The blinding factors the unit runner commits output `index` with, when it has a blinding key.
@@ -106,39 +136,20 @@ fn unit_transaction(
     tx: UnitTx,
     network: SimplicityNetwork,
 ) -> FinalTransaction {
-    let asset = network.policy_asset();
-    let utxo = UTXO::explicit(
-        OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
-        program.get_script_pubkey(&network),
-        AMOUNT,
-        asset,
-    );
-
-    let input = PartialInput::new(utxo);
+    let script = program.get_script_pubkey(&network);
     let program_input = ProgramInput::new(Box::new(program.clone()), witness);
 
-    let Some(mut ft) = tx else {
-        let mut ft = FinalTransaction::new();
+    let mut ft = tx.unwrap_or_else(default_tx);
 
-        ft.add_program_input(input, program_input, None);
-        ft.add_output(PartialOutput::new(
-            Script::from(vec![OP_PUSHNUM_1.into_u8()]),
-            AMOUNT,
-            asset,
-        ));
-
-        return ft;
-    };
-
-    match ft.inputs_mut().first_mut() {
-        Some(first) => {
-            // Only the script becomes the program's: the case's asset, amount and secrets stay, so
-            // that the spent input can be confidential.
-            first.partial_input.witness_utxo.script_pubkey = input.witness_utxo.script_pubkey;
-            first.program_input = Some(program_input);
-        }
-        None => ft.add_program_input(input, program_input, None),
+    if ft.inputs().is_empty() {
+        ft.add_input(default_input(), None);
     }
+
+    // Only the script becomes the program's: the case's asset, amount, sequence and secrets stay,
+    // so that the spent input can be confidential or timelocked.
+    let spent = &mut ft.inputs_mut()[SPENT_INPUT];
+    spent.partial_input.witness_utxo.script_pubkey = script;
+    spent.program_input = Some(program_input);
 
     ft
 }

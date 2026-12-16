@@ -1,20 +1,15 @@
 use simplex::program::Program;
 use simplex::provider::SimplicityNetwork;
-use simplex::simplicityhl::elements::opcodes::all::OP_PUSHNUM_1;
+use simplex::simplicityhl::elements::Sequence;
 use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
-use simplex::simplicityhl::elements::{OutPoint, Script, Sequence, Txid};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
+use simplex::transaction::FinalTransaction;
 
-const AMOUNT: u64 = 1_000;
+use crate::common::unit::{SPENT_INPUT, default_tx};
 
-/// The input the program spends.
-pub const SPENT_INPUT: usize = 0;
-
-/// BIP68 bit 31: the sequence declares no relative timelock.
-const DISABLE_FLAG: u32 = 1 << 31;
-
-/// BIP68 bit 22: the relative timelock counts 512-second units instead of blocks.
-const TYPE_FLAG: u32 = 1 << 22;
+/// The minimum distance the unit and regtest cases enforce, in blocks.
+pub const MIN_DISTANCE: u16 = 5;
+/// The minimum duration the unit and regtest cases enforce, in 512-second units.
+pub const MIN_DURATION: u16 = 5;
 
 /// A relative timelock that BIP68 reads from a sequence.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -25,46 +20,23 @@ pub enum RelativeLock {
 
 /// Mirrors `jet::parse_sequence`: `None` for a sequence with the disable flag set.
 pub fn relative_lock(sequence: Sequence) -> Option<RelativeLock> {
-    let sequence = sequence.to_consensus_u32();
-    let value = (sequence & 0xffff) as u16;
+    // BIP68 reads the lock from the low 16 bits.
+    let value = sequence.to_consensus_u32() as u16;
 
-    if sequence & DISABLE_FLAG != 0 {
-        None
-    } else if sequence & TYPE_FLAG != 0 {
+    if sequence.is_height_locked() {
+        Some(RelativeLock::Distance(value))
+    } else if sequence.is_time_locked() {
         Some(RelativeLock::Duration(value))
     } else {
-        Some(RelativeLock::Distance(value))
+        None
     }
 }
 
-pub fn seq_disabled() -> Sequence {
-    Sequence::MAX
-}
-
-pub fn seq_distance(blocks: u16) -> Sequence {
-    Sequence::from_consensus(u32::from(blocks))
-}
-
-/// `units` counts 512-second intervals.
-pub fn seq_duration(units: u16) -> Sequence {
-    Sequence::from_consensus(TYPE_FLAG | u32::from(units))
-}
-
-/// One explicit input with `sequence` and one output that takes its whole amount.
+/// [`default_tx`] with `sequence` on the spent input.
 pub fn timelock_reference_tx(sequence: Sequence) -> FinalTransaction {
-    let asset = SimplicityNetwork::default_regtest().policy_asset();
-    let txid = Txid::from_byte_array([0xf0; 32]);
+    let mut tx = default_tx();
 
-    let utxo = UTXO::explicit(OutPoint::new(txid, 0), Script::new(), AMOUNT, asset);
-
-    let mut tx = FinalTransaction::new();
-
-    tx.add_input(PartialInput::new(utxo).with_sequence(sequence), None);
-    tx.add_output(PartialOutput::new(
-        Script::from(vec![OP_PUSHNUM_1.into_u8()]),
-        AMOUNT,
-        asset,
-    ));
+    tx.inputs_mut()[SPENT_INPUT].partial_input.sequence = Some(sequence);
 
     tx
 }
