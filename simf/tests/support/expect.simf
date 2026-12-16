@@ -20,6 +20,7 @@ use crate::lib::asserts::{
     assert_none_bool
 };
 use crate::lib::binary::not;
+use crate::lib::compare::{eq_amount1, eq_token_amount1};
 use crate::lib::u128::bit::eq_128;
 
 /// Asserts a result equals the expected bool value.
@@ -79,6 +80,20 @@ pub fn assert_eq_opt_bool(result: Option<bool>, expected: Option<bool>) {
     match expected {
         Some(e: bool) => assert_eq_bool(unwrap(result), e),
         None => assert_none_bool(result),
+    }
+}
+
+pub fn assert_eq_opt_amount1(result: Option<Amount1>, expected: Option<Amount1>) {
+    match expected {
+        Some(e: Amount1) => assert!(eq_amount1(unwrap(result), e)),
+        None => assert!(is_none::<Amount1>(result)),
+    }
+}
+
+pub fn assert_eq_opt_token_amount1(result: Option<TokenAmount1>, expected: Option<TokenAmount1>) {
+    match expected {
+        Some(e: TokenAmount1) => assert!(eq_token_amount1(unwrap(result), e)),
+        None => assert!(is_none::<TokenAmount1>(result)),
     }
 }
 

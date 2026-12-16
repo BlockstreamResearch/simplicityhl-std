@@ -516,7 +516,7 @@ fn get_issuance_asset_amount_rejects_wrong_amount() {
 
     // An amount for an input that issues nothing.
     case::get_issuance_asset_amount(plain.get_idx(), Some(explicit_amount1(0)))
-        .rejects(AssertFailed);
+        .rejects(PrunedBranch);
 }
 
 // 7. get_confidential_issuance_asset_amount
@@ -691,7 +691,7 @@ fn get_reissuance_token_amount_rejects_wrong_amount() {
 
     // An amount for an input that issues nothing.
     case::get_reissuance_token_amount(plain.get_idx(), Some(explicit_amount1(0)))
-        .rejects(AssertFailed);
+        .rejects(PrunedBranch);
 }
 
 // 10. get_confidential_reissuance_token_amount
