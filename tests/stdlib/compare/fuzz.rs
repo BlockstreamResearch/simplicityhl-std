@@ -1,6 +1,6 @@
-use simplex::either::Either;
 use simplex::{FuzzMode, TestContext};
 
+use crate::common::confidential::{confidential_amount1, explicit_amount1};
 use crate::common::fuzz::{accepts, rejects};
 use crate::common::fuzz_arb::{
     arb_amount1_confidential, arb_amount1_explicit, arb_confidential_distinct_both,
@@ -68,37 +68,49 @@ fn eq_amount1_distinct(context: TestContext<FuzzMode>) {
     accepts(
         &context,
         arb_confidential_distinct_parity_bits(),
-        |(a, b)| case::eq_amount1(Either::Left(a), Either::Left(b), false),
+        |(a, b)| case::eq_amount1(confidential_amount1(a), confidential_amount1(b), false),
     );
     accepts(
         &context,
         arb_confidential_distinct_near_commitment(),
-        |(a, b)| case::eq_amount1(Either::Left(a), Either::Left(b), false),
+        |(a, b)| case::eq_amount1(confidential_amount1(a), confidential_amount1(b), false),
     );
     accepts(&context, arb_confidential_distinct_both(), |(a, b)| {
-        case::eq_amount1(Either::Left(a), Either::Left(b), false)
+        case::eq_amount1(confidential_amount1(a), confidential_amount1(b), false)
     });
 
     accepts(&context, arb_distinct_near(u64::arb_any()), |(a, b)| {
-        case::eq_amount1(Either::Right(a), Either::Right(b), false)
+        case::eq_amount1(explicit_amount1(a), explicit_amount1(b), false)
     });
 
     accepts(
         &context,
         (u64::arb_any(), arb_confidential1()),
-        |(explicit, conf)| case::eq_amount1(Either::Right(explicit), Either::Left(conf), false),
+        |(explicit, conf)| {
+            case::eq_amount1(
+                explicit_amount1(explicit),
+                confidential_amount1(conf),
+                false,
+            )
+        },
     );
     accepts(
         &context,
         (u64::arb_any(), arb_confidential1()),
-        |(explicit, conf)| case::eq_amount1(Either::Left(conf), Either::Right(explicit), false),
+        |(explicit, conf)| {
+            case::eq_amount1(
+                confidential_amount1(conf),
+                explicit_amount1(explicit),
+                false,
+            )
+        },
     );
 
     rejects(&context, arb_confidential_distinct_both(), |(a, b)| {
-        case::eq_amount1(Either::Left(a), Either::Left(b), true)
+        case::eq_amount1(confidential_amount1(a), confidential_amount1(b), true)
     });
     rejects(&context, arb_distinct_near(u64::arb_any()), |(a, b)| {
-        case::eq_amount1(Either::Right(a), Either::Right(b), true)
+        case::eq_amount1(explicit_amount1(a), explicit_amount1(b), true)
     });
 }
 
@@ -126,36 +138,44 @@ fn eq_token_amount1_distinct(context: TestContext<FuzzMode>) {
     accepts(
         &context,
         arb_confidential_distinct_parity_bits(),
-        |(a, b)| case::eq_token_amount1(Either::Left(a), Either::Left(b), false),
+        |(a, b)| case::eq_token_amount1(confidential_amount1(a), confidential_amount1(b), false),
     );
     accepts(
         &context,
         arb_confidential_distinct_near_commitment(),
-        |(a, b)| case::eq_token_amount1(Either::Left(a), Either::Left(b), false),
+        |(a, b)| case::eq_token_amount1(confidential_amount1(a), confidential_amount1(b), false),
     );
     accepts(&context, arb_confidential_distinct_both(), |(a, b)| {
-        case::eq_token_amount1(Either::Left(a), Either::Left(b), false)
+        case::eq_token_amount1(confidential_amount1(a), confidential_amount1(b), false)
     });
 
     accepts(&context, arb_distinct_near(u64::arb_any()), |(a, b)| {
-        case::eq_token_amount1(Either::Right(a), Either::Right(b), false)
+        case::eq_token_amount1(explicit_amount1(a), explicit_amount1(b), false)
     });
 
     accepts(&context, u64::arb_any(), |a| {
-        case::eq_token_amount1(Either::Right(a), Either::Left((0, u256(a.into()))), false)
+        case::eq_token_amount1(
+            explicit_amount1(a),
+            confidential_amount1((0, u256(a.into()))),
+            false,
+        )
     });
     accepts(
         &context,
         (u64::arb_any(), arb_confidential1()),
         |(explicit, conf)| {
-            case::eq_token_amount1(Either::Left(conf), Either::Right(explicit), false)
+            case::eq_token_amount1(
+                confidential_amount1(conf),
+                explicit_amount1(explicit),
+                false,
+            )
         },
     );
 
     rejects(&context, arb_confidential_distinct_both(), |(a, b)| {
-        case::eq_token_amount1(Either::Left(a), Either::Left(b), true)
+        case::eq_token_amount1(confidential_amount1(a), confidential_amount1(b), true)
     });
     rejects(&context, arb_distinct_near(u64::arb_any()), |(a, b)| {
-        case::eq_token_amount1(Either::Right(a), Either::Right(b), true)
+        case::eq_token_amount1(explicit_amount1(a), explicit_amount1(b), true)
     });
 }

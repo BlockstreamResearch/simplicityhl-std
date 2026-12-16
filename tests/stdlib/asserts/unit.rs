@@ -1,7 +1,6 @@
-use simplex::either::Either;
-
 use crate::asserts::case;
 use crate::common::case::DispatchCase;
+use crate::common::confidential::{confidential_amount1, explicit_amount1};
 use crate::common::core::Expect::AssertFailed;
 use crate::common::numerics::U256;
 use crate::common::unit::{first_byte_differs, last_byte_differs};
@@ -142,112 +141,141 @@ fn assert_eq_confidential1_rejects_distinct() {
 #[test]
 fn assert_eq_amount1_accepts_equal() {
     // confidential
-    case::assert_eq_amount1(Either::Left((0, [0; 32])), Either::Left((0, [0; 32]))).accepts();
-    case::assert_eq_amount1(Either::Left((1, [0xA5; 32])), Either::Left((1, [0xA5; 32]))).accepts();
     case::assert_eq_amount1(
-        Either::Left((1, [u8::MAX; 32])),
-        Either::Left((1, [u8::MAX; 32])),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((0, [0; 32])),
+    )
+    .accepts();
+    case::assert_eq_amount1(
+        confidential_amount1((1, [0xA5; 32])),
+        confidential_amount1((1, [0xA5; 32])),
+    )
+    .accepts();
+    case::assert_eq_amount1(
+        confidential_amount1((1, [u8::MAX; 32])),
+        confidential_amount1((1, [u8::MAX; 32])),
     )
     .accepts();
 
     // explicit
-    case::assert_eq_amount1(Either::Right(0), Either::Right(0)).accepts();
+    case::assert_eq_amount1(explicit_amount1(0), explicit_amount1(0)).accepts();
     case::assert_eq_amount1(
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
     )
     .accepts();
-    case::assert_eq_amount1(Either::Right(u64::MAX), Either::Right(u64::MAX)).accepts();
+    case::assert_eq_amount1(explicit_amount1(u64::MAX), explicit_amount1(u64::MAX)).accepts();
 }
 
 #[test]
 fn assert_eq_amount1_rejects_distinct() {
     // confidential
-    case::assert_eq_amount1(Either::Left((0, [0; 32])), Either::Left((1, [0; 32])))
-        .rejects(AssertFailed);
     case::assert_eq_amount1(
-        Either::Left((0, [0; 32])),
-        Either::Left((0, first_byte_differs(1))),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((1, [0; 32])),
     )
     .rejects(AssertFailed);
     case::assert_eq_amount1(
-        Either::Left((1, [0; 32])),
-        Either::Left((1, last_byte_differs(1))),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((0, first_byte_differs(1))),
     )
     .rejects(AssertFailed);
-    case::assert_eq_amount1(Either::Left((0, [0xA5; 32])), Either::Left((1, [0xA6; 32])))
-        .rejects(AssertFailed);
+    case::assert_eq_amount1(
+        confidential_amount1((1, [0; 32])),
+        confidential_amount1((1, last_byte_differs(1))),
+    )
+    .rejects(AssertFailed);
+    case::assert_eq_amount1(
+        confidential_amount1((0, [0xA5; 32])),
+        confidential_amount1((1, [0xA6; 32])),
+    )
+    .rejects(AssertFailed);
 
     // explicit
-    case::assert_eq_amount1(Either::Right(0), Either::Right(1)).rejects(AssertFailed);
+    case::assert_eq_amount1(explicit_amount1(0), explicit_amount1(1)).rejects(AssertFailed);
     case::assert_eq_amount1(
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
-        Either::Right(0xA5A5_A5A5_A5A5_A5A6),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A6),
     )
     .rejects(AssertFailed);
-    case::assert_eq_amount1(Either::Right(u64::MAX), Either::Right(u64::MAX >> 1))
+    case::assert_eq_amount1(explicit_amount1(u64::MAX), explicit_amount1(u64::MAX >> 1))
         .rejects(AssertFailed);
 
     // mixed
-    case::assert_eq_amount1(Either::Right(0), Either::Left((0, [0; 32]))).rejects(AssertFailed);
-    case::assert_eq_amount1(Either::Left((1, [1; 32])), Either::Right(1)).rejects(AssertFailed);
+    case::assert_eq_amount1(explicit_amount1(0), confidential_amount1((0, [0; 32])))
+        .rejects(AssertFailed);
+    case::assert_eq_amount1(confidential_amount1((1, [1; 32])), explicit_amount1(1))
+        .rejects(AssertFailed);
 }
 
 // 10. assert_eq_token_amount1
 #[test]
 fn assert_eq_token_amount1_accepts_equal() {
     // confidential
-    case::assert_eq_token_amount1(Either::Left((0, [0; 32])), Either::Left((0, [0; 32]))).accepts();
-    case::assert_eq_token_amount1(Either::Left((1, [0xA5; 32])), Either::Left((1, [0xA5; 32])))
-        .accepts();
     case::assert_eq_token_amount1(
-        Either::Left((1, [u8::MAX; 32])),
-        Either::Left((1, [u8::MAX; 32])),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((0, [0; 32])),
+    )
+    .accepts();
+    case::assert_eq_token_amount1(
+        confidential_amount1((1, [0xA5; 32])),
+        confidential_amount1((1, [0xA5; 32])),
+    )
+    .accepts();
+    case::assert_eq_token_amount1(
+        confidential_amount1((1, [u8::MAX; 32])),
+        confidential_amount1((1, [u8::MAX; 32])),
     )
     .accepts();
 
     // explicit
-    case::assert_eq_token_amount1(Either::Right(0), Either::Right(0)).accepts();
+    case::assert_eq_token_amount1(explicit_amount1(0), explicit_amount1(0)).accepts();
     case::assert_eq_token_amount1(
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
     )
     .accepts();
-    case::assert_eq_token_amount1(Either::Right(u64::MAX), Either::Right(u64::MAX)).accepts();
+    case::assert_eq_token_amount1(explicit_amount1(u64::MAX), explicit_amount1(u64::MAX)).accepts();
 }
 
 #[test]
 fn assert_eq_token_amount1_rejects_distinct() {
     // confidential
-    case::assert_eq_token_amount1(Either::Left((0, [0; 32])), Either::Left((1, [0; 32])))
-        .rejects(AssertFailed);
     case::assert_eq_token_amount1(
-        Either::Left((0, [0; 32])),
-        Either::Left((0, first_byte_differs(1))),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((1, [0; 32])),
     )
     .rejects(AssertFailed);
     case::assert_eq_token_amount1(
-        Either::Left((1, [0; 32])),
-        Either::Left((1, last_byte_differs(1))),
+        confidential_amount1((0, [0; 32])),
+        confidential_amount1((0, first_byte_differs(1))),
     )
     .rejects(AssertFailed);
-    case::assert_eq_token_amount1(Either::Left((0, [0xA5; 32])), Either::Left((1, [0xA6; 32])))
-        .rejects(AssertFailed);
+    case::assert_eq_token_amount1(
+        confidential_amount1((1, [0; 32])),
+        confidential_amount1((1, last_byte_differs(1))),
+    )
+    .rejects(AssertFailed);
+    case::assert_eq_token_amount1(
+        confidential_amount1((0, [0xA5; 32])),
+        confidential_amount1((1, [0xA6; 32])),
+    )
+    .rejects(AssertFailed);
 
     // explicit
-    case::assert_eq_token_amount1(Either::Right(0), Either::Right(1)).rejects(AssertFailed);
+    case::assert_eq_token_amount1(explicit_amount1(0), explicit_amount1(1)).rejects(AssertFailed);
     case::assert_eq_token_amount1(
-        Either::Right(0xA5A5_A5A5_A5A5_A5A5),
-        Either::Right(0xA5A5_A5A5_A5A5_A5A6),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A5),
+        explicit_amount1(0xA5A5_A5A5_A5A5_A5A6),
     )
     .rejects(AssertFailed);
-    case::assert_eq_token_amount1(Either::Right(u64::MAX), Either::Right(u64::MAX >> 1))
+    case::assert_eq_token_amount1(explicit_amount1(u64::MAX), explicit_amount1(u64::MAX >> 1))
         .rejects(AssertFailed);
 
     // mixed
-    case::assert_eq_token_amount1(Either::Right(0), Either::Left((0, [0; 32])))
+    case::assert_eq_token_amount1(explicit_amount1(0), confidential_amount1((0, [0; 32])))
         .rejects(AssertFailed);
-    case::assert_eq_token_amount1(Either::Left((1, [1; 32])), Either::Right(1))
+    case::assert_eq_token_amount1(confidential_amount1((1, [1; 32])), explicit_amount1(1))
         .rejects(AssertFailed);
 }
 
@@ -368,13 +396,13 @@ fn assert_none_amount1_accepts_none() {
 
 #[test]
 fn assert_none_amount1_rejects_some() {
-    case::assert_none_amount1(Some(Either::Left((0, [0; 32])))).rejects(AssertFailed);
-    case::assert_none_amount1(Some(Either::Left((1, [0xA5; 32])))).rejects(AssertFailed);
-    case::assert_none_amount1(Some(Either::Left((1, [u8::MAX; 32])))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(confidential_amount1((0, [0; 32])))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(confidential_amount1((1, [0xA5; 32])))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(confidential_amount1((1, [u8::MAX; 32])))).rejects(AssertFailed);
 
-    case::assert_none_amount1(Some(Either::Right(0))).rejects(AssertFailed);
-    case::assert_none_amount1(Some(Either::Right(0xA5A5_A5A5_A5A5_A5A5))).rejects(AssertFailed);
-    case::assert_none_amount1(Some(Either::Right(u64::MAX))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(explicit_amount1(0))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(explicit_amount1(0xA5A5_A5A5_A5A5_A5A5))).rejects(AssertFailed);
+    case::assert_none_amount1(Some(explicit_amount1(u64::MAX))).rejects(AssertFailed);
 }
 
 // 21. assert_none_token_amount1
@@ -385,12 +413,14 @@ fn assert_none_token_amount1_accepts_none() {
 
 #[test]
 fn assert_none_token_amount1_rejects_some() {
-    case::assert_none_token_amount1(Some(Either::Left((0, [0; 32])))).rejects(AssertFailed);
-    case::assert_none_token_amount1(Some(Either::Left((1, [0xA5; 32])))).rejects(AssertFailed);
-    case::assert_none_token_amount1(Some(Either::Left((1, [u8::MAX; 32])))).rejects(AssertFailed);
-
-    case::assert_none_token_amount1(Some(Either::Right(0))).rejects(AssertFailed);
-    case::assert_none_token_amount1(Some(Either::Right(0xA5A5_A5A5_A5A5_A5A5)))
+    case::assert_none_token_amount1(Some(confidential_amount1((0, [0; 32])))).rejects(AssertFailed);
+    case::assert_none_token_amount1(Some(confidential_amount1((1, [0xA5; 32]))))
         .rejects(AssertFailed);
-    case::assert_none_token_amount1(Some(Either::Right(u64::MAX))).rejects(AssertFailed);
+    case::assert_none_token_amount1(Some(confidential_amount1((1, [u8::MAX; 32]))))
+        .rejects(AssertFailed);
+
+    case::assert_none_token_amount1(Some(explicit_amount1(0))).rejects(AssertFailed);
+    case::assert_none_token_amount1(Some(explicit_amount1(0xA5A5_A5A5_A5A5_A5A5)))
+        .rejects(AssertFailed);
+    case::assert_none_token_amount1(Some(explicit_amount1(u64::MAX))).rejects(AssertFailed);
 }

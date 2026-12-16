@@ -1,9 +1,7 @@
-use simplex::either::Either;
 use simplex::simplicityhl::elements::{AssetEntropy, AssetId, Script};
 use simplex::transaction::partial_input::IssuanceInput;
 use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput};
 
-use crate::common::confidential::Amount1;
 use crate::utxo::tx_utils::{INPUT_TAG, MISSING, OP_2, Repr, asset_id, input};
 
 /// The asset a new issuance issues.
@@ -86,16 +84,6 @@ pub struct Issuance {
     pub amount: u64,
     /// Always 0 for a reissuance, which issues no reissuance tokens.
     pub token_amount: u64,
-}
-
-impl Issuance {
-    pub fn amount1(self) -> Amount1 {
-        Either::Right(self.amount)
-    }
-
-    pub fn token_amount1(self) -> Amount1 {
-        Either::Right(self.token_amount)
-    }
 }
 
 /// What input `index` of `tx` issues; `None` when it does not exist or issues nothing.

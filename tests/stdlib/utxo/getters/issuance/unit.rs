@@ -1,8 +1,6 @@
-use simplex::either::Either;
-
 use crate::common::case::DispatchCase;
-use crate::common::confidential::{Amount1, Confidential1};
-use crate::common::core::Expect::{AssertFailed, PrunedBranch}; 
+use crate::common::confidential::{Confidential1, confidential_amount1, explicit_amount1};
+use crate::common::core::Expect::{AssertFailed, PrunedBranch};
 use crate::utxo::getters::issuance::case;
 use crate::utxo::getters::issuance::issuance_utils::{
     ISSUANCE_AMOUNT, REISSUANCE_AMOUNT, ReferenceTxInput, TOKEN_AMOUNT, reference_issuance,
@@ -17,16 +15,6 @@ const NOT_REISSUANCE: bool = false;
 
 const WRONG_U256: [u8; 32] = [0xAB; 32];
 const WRONG_CONFIDENTIAL: Confidential1 = (0, [0xAB; 32]);
-
-/// The `Amount1` of an explicit amount.
-fn explicit(amount: u64) -> Option<Amount1> {
-    Some(Either::Right(amount))
-}
-
-/// The `Amount1` of a confidential amount; no issuance in the reference transaction has one.
-fn confidential() -> Option<Amount1> {
-    Some(Either::Left(WRONG_CONFIDENTIAL))
-}
 
 // 0. kind_of_issuance
 
@@ -460,11 +448,15 @@ fn get_issuance_asset_amount_new_issuance() {
     let issuance_with_token = ReferenceTxInput::IssuanceWithToken;
 
     // Issues the asset only.
-    case::get_issuance_asset_amount(issuance.get_idx(), explicit(ISSUANCE_AMOUNT)).accepts();
+    case::get_issuance_asset_amount(issuance.get_idx(), Some(explicit_amount1(ISSUANCE_AMOUNT)))
+        .accepts();
 
     // Issues the asset and reissuance tokens.
-    case::get_issuance_asset_amount(issuance_with_token.get_idx(), explicit(ISSUANCE_AMOUNT))
-        .accepts();
+    case::get_issuance_asset_amount(
+        issuance_with_token.get_idx(),
+        Some(explicit_amount1(ISSUANCE_AMOUNT)),
+    )
+    .accepts();
 }
 
 /// An issuance of reissuance tokens only issues an explicit zero of the asset.
@@ -472,14 +464,18 @@ fn get_issuance_asset_amount_new_issuance() {
 fn get_issuance_asset_amount_token_only() {
     let token_only = ReferenceTxInput::TokenOnly;
 
-    case::get_issuance_asset_amount(token_only.get_idx(), explicit(0)).accepts();
+    case::get_issuance_asset_amount(token_only.get_idx(), Some(explicit_amount1(0))).accepts();
 }
 
 #[test]
 fn get_issuance_asset_amount_reissuance() {
     let reissuance = ReferenceTxInput::Reissuance;
 
-    case::get_issuance_asset_amount(reissuance.get_idx(), explicit(REISSUANCE_AMOUNT)).accepts();
+    case::get_issuance_asset_amount(
+        reissuance.get_idx(),
+        Some(explicit_amount1(REISSUANCE_AMOUNT)),
+    )
+    .accepts();
 }
 
 #[test]
@@ -507,16 +503,20 @@ fn get_issuance_asset_amount_rejects_wrong_amount() {
     case::get_issuance_asset_amount(index, None).rejects(AssertFailed);
 
     // One more than issued.
-    case::get_issuance_asset_amount(index, explicit(ISSUANCE_AMOUNT + 1)).rejects(AssertFailed);
+    case::get_issuance_asset_amount(index, Some(explicit_amount1(ISSUANCE_AMOUNT + 1)))
+        .rejects(AssertFailed);
 
     // The reissuance tokens issued alongside.
-    case::get_issuance_asset_amount(index, explicit(TOKEN_AMOUNT)).rejects(AssertFailed);
+    case::get_issuance_asset_amount(index, Some(explicit_amount1(TOKEN_AMOUNT)))
+        .rejects(AssertFailed);
 
     // A confidential amount for an explicit one.
-    case::get_issuance_asset_amount(index, confidential()).rejects(AssertFailed);
+    case::get_issuance_asset_amount(index, Some(confidential_amount1(WRONG_CONFIDENTIAL)))
+        .rejects(AssertFailed);
 
     // An amount for an input that issues nothing.
-    case::get_issuance_asset_amount(plain.get_idx(), explicit(0)).rejects(AssertFailed);
+    case::get_issuance_asset_amount(plain.get_idx(), Some(explicit_amount1(0)))
+        .rejects(AssertFailed);
 }
 
 // 7. get_confidential_issuance_asset_amount
@@ -626,11 +626,15 @@ fn get_reissuance_token_amount_new_issuance() {
     let token_only = ReferenceTxInput::TokenOnly;
 
     // Issues the asset and reissuance tokens.
-    case::get_reissuance_token_amount(issuance_with_token.get_idx(), explicit(TOKEN_AMOUNT))
-        .accepts();
+    case::get_reissuance_token_amount(
+        issuance_with_token.get_idx(),
+        Some(explicit_amount1(TOKEN_AMOUNT)),
+    )
+    .accepts();
 
     // Issues reissuance tokens only.
-    case::get_reissuance_token_amount(token_only.get_idx(), explicit(TOKEN_AMOUNT)).accepts();
+    case::get_reissuance_token_amount(token_only.get_idx(), Some(explicit_amount1(TOKEN_AMOUNT)))
+        .accepts();
 }
 
 /// A new issuance without reissuance tokens issues an explicit zero of them.
@@ -638,7 +642,7 @@ fn get_reissuance_token_amount_new_issuance() {
 fn get_reissuance_token_amount_without_token() {
     let issuance = ReferenceTxInput::Issuance;
 
-    case::get_reissuance_token_amount(issuance.get_idx(), explicit(0)).accepts();
+    case::get_reissuance_token_amount(issuance.get_idx(), Some(explicit_amount1(0))).accepts();
 }
 
 /// A reissuance issues no reissuance tokens.
@@ -646,7 +650,7 @@ fn get_reissuance_token_amount_without_token() {
 fn get_reissuance_token_amount_reissuance() {
     let reissuance = ReferenceTxInput::Reissuance;
 
-    case::get_reissuance_token_amount(reissuance.get_idx(), explicit(0)).accepts();
+    case::get_reissuance_token_amount(reissuance.get_idx(), Some(explicit_amount1(0))).accepts();
 }
 
 #[test]
@@ -674,16 +678,20 @@ fn get_reissuance_token_amount_rejects_wrong_amount() {
     case::get_reissuance_token_amount(index, None).rejects(AssertFailed);
 
     // One more than issued.
-    case::get_reissuance_token_amount(index, explicit(TOKEN_AMOUNT + 1)).rejects(AssertFailed);
+    case::get_reissuance_token_amount(index, Some(explicit_amount1(TOKEN_AMOUNT + 1)))
+        .rejects(AssertFailed);
 
     // The asset issued alongside.
-    case::get_reissuance_token_amount(index, explicit(ISSUANCE_AMOUNT)).rejects(AssertFailed);
+    case::get_reissuance_token_amount(index, Some(explicit_amount1(ISSUANCE_AMOUNT)))
+        .rejects(AssertFailed);
 
     // A confidential amount for an explicit one.
-    case::get_reissuance_token_amount(index, confidential()).rejects(AssertFailed);
+    case::get_reissuance_token_amount(index, Some(confidential_amount1(WRONG_CONFIDENTIAL)))
+        .rejects(AssertFailed);
 
     // An amount for an input that issues nothing.
-    case::get_reissuance_token_amount(plain.get_idx(), explicit(0)).rejects(AssertFailed);
+    case::get_reissuance_token_amount(plain.get_idx(), Some(explicit_amount1(0)))
+        .rejects(AssertFailed);
 }
 
 // 10. get_confidential_reissuance_token_amount

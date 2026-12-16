@@ -5,7 +5,7 @@ use simplicityhl_std::artifacts::tests::asserts::derived_asserts::{
 };
 
 use crate::common::case::DispatchCase;
-use crate::common::confidential::{Amount1, Confidential1};
+use crate::common::confidential::{Amount1, Confidential1, confidential_amount1};
 use crate::common::numerics::U256;
 
 #[derive(Clone, Copy)]
@@ -115,12 +115,13 @@ pub fn assert_none_confidential1(value: Option<Confidential1>) -> Case {
 }
 
 pub fn assert_none_amount1(value: Option<Amount1>) -> Case {
-    Case::new(FunctionToTest::AssertNoneAmount1).amount(value, Some(Either::Left((0, [0; 32]))))
+    Case::new(FunctionToTest::AssertNoneAmount1)
+        .amount(value, Some(confidential_amount1((0, [0; 32]))))
 }
 
 pub fn assert_none_token_amount1(value: Option<Amount1>) -> Case {
     Case::new(FunctionToTest::AssertNoneTokenAmount1)
-        .amount(value, Some(Either::Left((0, [0; 32]))))
+        .amount(value, Some(confidential_amount1((0, [0; 32]))))
 }
 
 #[derive(Clone, Debug)]

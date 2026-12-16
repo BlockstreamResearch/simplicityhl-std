@@ -4,7 +4,7 @@ use simplex::{FuzzMode, TestContext};
 
 use simplicityhl_std::artifacts::tests::utxo::getters::issuance::derived_issuance::IssuanceWitness as IssuanceTestWitness;
 
-use crate::common::confidential::Confidential1;
+use crate::common::confidential::{Confidential1, explicit_amount1};
 use crate::common::fuzz::{FuzzConfig, accept_if, accepts_with, check, rejects_with, witness};
 use crate::common::fuzz_arb::arb_index;
 use crate::utxo::getters::issuance::case::{self, Case};
@@ -112,7 +112,8 @@ fn get_issuance_entropy_matches_reference(context: TestContext<FuzzMode>) {
 #[simplex::fuzz]
 fn get_issuance_asset_amount_matches_reference(context: TestContext<FuzzMode>) {
     let config = reference_config().requires_witness(|witness, case| {
-        witness.expected_amount = issued(witness, case).map(Issuance::amount1);
+        witness.expected_amount =
+            issued(witness, case).map(|issued| explicit_amount1(issued.amount));
     });
 
     accepts_with(&context, config, arb_input_index(), |index| {
@@ -152,7 +153,8 @@ fn get_explicit_issuance_asset_amount_matches_reference(context: TestContext<Fuz
 #[simplex::fuzz]
 fn get_reissuance_token_amount_matches_reference(context: TestContext<FuzzMode>) {
     let config = reference_config().requires_witness(|witness, case| {
-        witness.expected_amount = issued(witness, case).map(Issuance::token_amount1);
+        witness.expected_amount =
+            issued(witness, case).map(|issued| explicit_amount1(issued.token_amount));
     });
 
     accepts_with(&context, config, arb_input_index(), |index| {
