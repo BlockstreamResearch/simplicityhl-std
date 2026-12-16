@@ -19,6 +19,11 @@ pub trait DispatchCase: Sized + 'static {
         None
     }
 
+    /// Used for cases when the `Case` can't express needed transaction with `FinalTransaction` API.
+    fn unit_tx(&self) -> UnitTx {
+        self.transaction().into()
+    }
+
     fn program() -> Program {
         let arguments: Arguments = Self::arguments().into();
 
@@ -44,7 +49,7 @@ pub trait DispatchCase: Sized + 'static {
 
     #[track_caller]
     fn check(self, expect: Expect) {
-        let tx: UnitTx = self.transaction();
+        let tx = self.unit_tx();
 
         unit::check_in(&Self::program(), self.into_witness(), tx, expect);
     }

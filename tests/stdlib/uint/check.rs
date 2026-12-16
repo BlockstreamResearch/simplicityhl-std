@@ -13,7 +13,7 @@ pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Ex
 
     for (case, expect) in cases {
         let description = format!("{case:?}");
-        let tx = case.transaction();
+        let tx = case.unit_tx();
 
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
             check_in(&program, case.into_witness(), tx, expect);

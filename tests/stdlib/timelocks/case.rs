@@ -6,6 +6,7 @@ use simplicityhl_std::artifacts::tests::timelocks::derived_timelocks::{
 };
 
 use crate::common::case::DispatchCase;
+use crate::common::unit::UnitTx;
 
 pub const PROGRAM_NAME: &str = "timelocks";
 
@@ -27,6 +28,7 @@ pub fn enforce_relative_duration(min_duration: u16) -> Case {
 pub struct Case {
     witness: TimelocksTestWitness,
     tx: Option<FinalTransaction>,
+    version: Option<u32>,
 }
 
 impl Case {
@@ -38,12 +40,19 @@ impl Case {
                 min_duration: 0,
             },
             tx: None,
+            version: None,
         }
     }
 
     /// Runs the case in `tx`.
     pub fn in_tx(mut self, tx: FinalTransaction) -> Self {
         self.tx = Some(tx);
+        self
+    }
+
+    /// Runs the case as a transaction of `version`.
+    pub fn in_version(mut self, version: u32) -> Self {
+        self.version = Some(version);
         self
     }
 
@@ -73,5 +82,14 @@ impl DispatchCase for Case {
 
     fn transaction(&self) -> Option<FinalTransaction> {
         self.tx.clone()
+    }
+
+    fn unit_tx(&self) -> UnitTx {
+        let tx = UnitTx::from(self.transaction());
+
+        match self.version {
+            Some(version) => tx.with_version(version),
+            None => tx,
+        }
     }
 }

@@ -19,15 +19,44 @@ const OP_PUSHNUM_1: elements::opcodes::All = elements::opcodes::all::OP_PUSHNUM_
 /// The input the program of a unit transaction spends.
 pub const SPENT_INPUT: usize = 0;
 
-pub type UnitTx = Option<FinalTransaction>;
+/// The transaction a unit case runs in, with the settings [`FinalTransaction`] cannot express.
+#[derive(Clone, Debug, Default)]
+pub struct UnitTx {
+    /// `None` runs the case in [`default_tx`].
+    tx: Option<FinalTransaction>,
+    /// Set on the PSET, because [`FinalTransaction`] always builds version 2.
+    version: Option<u32>,
+}
+
+impl UnitTx {
+    /// Runs the case as a transaction of `version`.
+    pub fn with_version(mut self, version: u32) -> Self {
+        self.version = Some(version);
+        self
+    }
+}
+
+impl From<Option<FinalTransaction>> for UnitTx {
+    fn from(tx: Option<FinalTransaction>) -> Self {
+        Self { tx, version: None }
+    }
+}
+
+impl From<FinalTransaction> for UnitTx {
+    fn from(tx: FinalTransaction) -> Self {
+        Some(tx).into()
+    }
+}
 
 pub fn run(
     program: &Program,
     witness: impl Into<WitnessValues>,
-    tx: UnitTx,
+    tx: impl Into<UnitTx>,
 ) -> Result<(), ProgramError> {
     let network = SimplicityNetwork::default_regtest();
     let witness = witness.into();
+
+    let UnitTx { tx, version } = tx.into();
 
     let ft = unit_transaction(program, witness.clone(), tx, network);
     let (mut pst, _) = ft
@@ -35,6 +64,10 @@ pub fn run(
         .expect("every confidential input of a unit transaction carries its secrets");
 
     commit_blinded_outputs(&ft, &mut pst);
+
+    if let Some(version) = version {
+        pst.global.tx_data.version = version;
+    }
 
     program
         .execute(&pst, &witness, SPENT_INPUT, &network)
@@ -103,13 +136,18 @@ fn commit_blinded_outputs(ft: &FinalTransaction, pst: &mut PartiallySignedTransa
 /// matching `expect`.
 #[track_caller]
 pub fn check(program: &Program, witness: impl Into<WitnessValues>, expect: Expect) {
-    check_in(program, witness, None, expect);
+    check_in(program, witness, UnitTx::default(), expect);
 }
 
 /// A case that fails before the program runs (e.g. a malformed witness) panics instead of
 /// matching `expect`.
 #[track_caller]
-pub fn check_in(program: &Program, witness: impl Into<WitnessValues>, tx: UnitTx, expect: Expect) {
+pub fn check_in(
+    program: &Program,
+    witness: impl Into<WitnessValues>,
+    tx: impl Into<UnitTx>,
+    expect: Expect,
+) {
     match outcome(run(program, witness, tx)) {
         Ok(actual) => assert_eq!(actual, expect, "unexpected program outcome"),
         Err(error) => panic!("the case failed before the program ran: {error}"),
@@ -133,7 +171,7 @@ fn outcome(result: Result<(), ProgramError>) -> Result<Expect, ProgramError> {
 fn unit_transaction(
     program: &Program,
     witness: WitnessValues,
-    tx: UnitTx,
+    tx: Option<FinalTransaction>,
     network: SimplicityNetwork,
 ) -> FinalTransaction {
     let script = program.get_script_pubkey(&network);

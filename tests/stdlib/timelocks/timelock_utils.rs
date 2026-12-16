@@ -1,7 +1,4 @@
-use simplex::program::Program;
-use simplex::provider::SimplicityNetwork;
 use simplex::simplicityhl::elements::Sequence;
-use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
 use simplex::transaction::FinalTransaction;
 
 use crate::common::unit::{SPENT_INPUT, default_tx};
@@ -39,27 +36,4 @@ pub fn timelock_reference_tx(sequence: Sequence) -> FinalTransaction {
     tx.inputs_mut()[SPENT_INPUT].partial_input.sequence = Some(sequence);
 
     tx
-}
-
-/// `tx` with [`SPENT_INPUT`] locked by `program`, as a PSET of `version`.
-/// [`FinalTransaction`] always builds version 2, so the version is set on the PSET.
-pub fn versioned_pst(
-    program: &Program,
-    mut tx: FinalTransaction,
-    version: u32,
-) -> PartiallySignedTransaction {
-    let network = SimplicityNetwork::default_regtest();
-
-    tx.inputs_mut()[SPENT_INPUT]
-        .partial_input
-        .witness_utxo
-        .script_pubkey = program.get_script_pubkey(&network);
-
-    let (mut pst, _) = tx
-        .extract_pst()
-        .expect("every input of the transaction is explicit");
-
-    pst.global.tx_data.version = version;
-
-    pst
 }
