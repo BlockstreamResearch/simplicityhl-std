@@ -26,7 +26,9 @@ fn main() {
         false => (),
     };
 
-    match is_selected(2, fn_idx) {
+    // Index 2 is `eq` in the other widths' bit programs; the u256 library has none.
+
+    match is_selected(3, fn_idx) {
         true => {
             let (_, _, _, a): (u64, u64, u64, u64) = split_u256_into_u64(a);
             let shift: u8 = jet::rightmost_64_8(a);
@@ -36,7 +38,7 @@ fn main() {
         false => (),
     };
 
-    match is_selected(3, fn_idx) {
+    match is_selected(4, fn_idx) {
         true => {
             let (_, _, _, a): (u64, u64, u64, u64) = split_u256_into_u64(a);
             let shift: u8 = jet::rightmost_64_8(a);
