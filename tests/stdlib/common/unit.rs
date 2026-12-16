@@ -16,15 +16,47 @@ use crate::common::numerics::U256;
 const AMOUNT: u64 = 1_000;
 const OP_PUSHNUM_1: elements::opcodes::All = elements::opcodes::all::OP_PUSHNUM_1;
 
-pub type UnitTx = Option<FinalTransaction>;
+/// The input the program of a unit transaction spends.
+pub const SPENT_INPUT: usize = 0;
+
+/// The transaction a unit case runs in, with the settings [`FinalTransaction`] cannot express.
+#[derive(Clone, Debug, Default)]
+pub struct UnitTx {
+    /// `None` runs the case in [`default_tx`].
+    tx: Option<FinalTransaction>,
+    /// Set on the PSET, because [`FinalTransaction`] always builds version 2.
+    version: Option<u32>,
+}
+
+impl UnitTx {
+    /// Runs the case as a transaction of `version`.
+    pub fn with_version(mut self, version: u32) -> Self {
+        self.version = Some(version);
+        self
+    }
+}
+
+impl From<Option<FinalTransaction>> for UnitTx {
+    fn from(tx: Option<FinalTransaction>) -> Self {
+        Self { tx, version: None }
+    }
+}
+
+impl From<FinalTransaction> for UnitTx {
+    fn from(tx: FinalTransaction) -> Self {
+        Some(tx).into()
+    }
+}
 
 pub fn run(
     program: &Program,
     witness: impl Into<WitnessValues>,
-    tx: UnitTx,
+    tx: impl Into<UnitTx>,
 ) -> Result<(), ProgramError> {
     let network = SimplicityNetwork::default_regtest();
     let witness = witness.into();
+
+    let UnitTx { tx, version } = tx.into();
 
     let ft = unit_transaction(program, witness.clone(), tx, network);
     let (mut pst, _) = ft
@@ -33,7 +65,38 @@ pub fn run(
 
     commit_blinded_outputs(&ft, &mut pst);
 
-    program.execute(&pst, &witness, 0, &network).map(|_| ())
+    if let Some(version) = version {
+        pst.global.tx_data.version = version;
+    }
+
+    program
+        .execute(&pst, &witness, SPENT_INPUT, &network)
+        .map(|_| ())
+}
+
+/// The transaction a case runs in when it gives none: [`default_input`] spent whole into one
+/// output.
+pub fn default_tx() -> FinalTransaction {
+    let mut ft = FinalTransaction::new();
+
+    ft.add_input(default_input(), None);
+    ft.add_output(PartialOutput::new(
+        Script::from(vec![OP_PUSHNUM_1.into_u8()]),
+        AMOUNT,
+        SimplicityNetwork::default_regtest().policy_asset(),
+    ));
+
+    ft
+}
+
+/// An explicit input of the policy asset, for a transaction that has none.
+fn default_input() -> PartialInput {
+    PartialInput::new(UTXO::explicit(
+        OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
+        Script::new(),
+        AMOUNT,
+        SimplicityNetwork::default_regtest().policy_asset(),
+    ))
 }
 
 /// The blinding factors the unit runner commits output `index` with, when it has a blinding key.
@@ -73,13 +136,18 @@ fn commit_blinded_outputs(ft: &FinalTransaction, pst: &mut PartiallySignedTransa
 /// matching `expect`.
 #[track_caller]
 pub fn check(program: &Program, witness: impl Into<WitnessValues>, expect: Expect) {
-    check_in(program, witness, None, expect);
+    check_in(program, witness, UnitTx::default(), expect);
 }
 
 /// A case that fails before the program runs (e.g. a malformed witness) panics instead of
 /// matching `expect`.
 #[track_caller]
-pub fn check_in(program: &Program, witness: impl Into<WitnessValues>, tx: UnitTx, expect: Expect) {
+pub fn check_in(
+    program: &Program,
+    witness: impl Into<WitnessValues>,
+    tx: impl Into<UnitTx>,
+    expect: Expect,
+) {
     match outcome(run(program, witness, tx)) {
         Ok(actual) => assert_eq!(actual, expect, "unexpected program outcome"),
         Err(error) => panic!("the case failed before the program ran: {error}"),
@@ -103,42 +171,23 @@ fn outcome(result: Result<(), ProgramError>) -> Result<Expect, ProgramError> {
 fn unit_transaction(
     program: &Program,
     witness: WitnessValues,
-    tx: UnitTx,
+    tx: Option<FinalTransaction>,
     network: SimplicityNetwork,
 ) -> FinalTransaction {
-    let asset = network.policy_asset();
-    let utxo = UTXO::explicit(
-        OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
-        program.get_script_pubkey(&network),
-        AMOUNT,
-        asset,
-    );
-
-    let input = PartialInput::new(utxo);
+    let script = program.get_script_pubkey(&network);
     let program_input = ProgramInput::new(Box::new(program.clone()), witness);
 
-    let Some(mut ft) = tx else {
-        let mut ft = FinalTransaction::new();
+    let mut ft = tx.unwrap_or_else(default_tx);
 
-        ft.add_program_input(input, program_input, None);
-        ft.add_output(PartialOutput::new(
-            Script::from(vec![OP_PUSHNUM_1.into_u8()]),
-            AMOUNT,
-            asset,
-        ));
-
-        return ft;
-    };
-
-    match ft.inputs_mut().first_mut() {
-        Some(first) => {
-            // Only the script becomes the program's: the case's asset, amount and secrets stay, so
-            // that the spent input can be confidential.
-            first.partial_input.witness_utxo.script_pubkey = input.witness_utxo.script_pubkey;
-            first.program_input = Some(program_input);
-        }
-        None => ft.add_program_input(input, program_input, None),
+    if ft.inputs().is_empty() {
+        ft.add_input(default_input(), None);
     }
+
+    // Only the script becomes the program's: the case's asset, amount, sequence and secrets stay,
+    // so that the spent input can be confidential or timelocked.
+    let spent = &mut ft.inputs_mut()[SPENT_INPUT];
+    spent.partial_input.witness_utxo.script_pubkey = script;
+    spent.program_input = Some(program_input);
 
     ft
 }
