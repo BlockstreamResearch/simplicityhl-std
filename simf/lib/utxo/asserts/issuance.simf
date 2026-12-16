@@ -1,0 +1,108 @@
+use crate::lib::utxo::getters::issuance::{
+    kind_of_issuance,
+    is_issuance,
+    is_reissuance,
+    get_issuance_asset_id,
+    get_reissuance_token,
+    get_issuance_entropy,
+    get_issuance_asset_amount,
+    get_confidential_issuance_asset_amount,
+    get_explicit_issuance_asset_amount,
+    get_reissuance_token_amount,
+    get_confidential_reissuance_token_amount,
+    get_explicit_reissuance_token_amount
+};
+use crate::lib::asserts::{
+    assert_eq_64,
+    assert_eq_256,
+    assert_eq_bool,
+    assert_eq_confidential1,
+    assert_eq_amount1,
+    assert_eq_token_amount1,
+    assert_none_bool
+};
+
+fn assert_eq_opt_bool(result: Option<bool>, expected: Option<bool>) {
+    match expected {
+        Some(e: bool) => match result {
+            Some(r: bool) => assert_eq_bool(r, e),
+            None => assert!(false),
+        },
+        None => assert_none_bool(result),
+    }
+}
+
+/// Asserts that the kind of issuance of the input at the given index equals `expected_kind`.
+/// `Some(false)` is a new issuance, `Some(true)` is a reissuance, `None` means no issuance or reissuance or a nonexistent input
+pub fn assert_kind_of_issuance(input_index: u32, expected_kind: Option<bool>) {
+    assert_eq_opt_bool(kind_of_issuance(input_index), expected_kind);
+}
+
+/// Asserts that the input at the given index exists and has a new issuance
+pub fn assert_issuance(input_index: u32) {
+    assert!(is_issuance(input_index));
+}
+
+/// Asserts that the input at the given index exists and has a reissuance
+pub fn assert_reissuance(input_index: u32) {
+    assert!(is_reissuance(input_index));
+}
+
+/// Asserts that the id of the asset issued or reissued by the input equals `expected_id`.
+/// Panics if the input does not exist or has no issuance or reissuance
+pub fn assert_issuance_asset_id(input_index: u32, expected_id: ExplicitAsset) {
+    assert_eq_256(unwrap(get_issuance_asset_id(input_index)), expected_id);
+}
+
+/// Asserts that the id of the reissuance token of the input equals `expected_id`.
+/// Panics if the input does not exist or has no issuance or reissuance
+pub fn assert_reissuance_token(input_index: u32, expected_id: ExplicitAsset) {
+    assert_eq_256(unwrap(get_reissuance_token(input_index)), expected_id);
+}
+
+/// Asserts that the issuance entropy of the input equals `expected_entropy`.
+/// Panics if the input does not exist or has no issuance or reissuance
+pub fn assert_issuance_entropy(input_index: u32, expected_entropy: u256) {
+    assert_eq_256(unwrap(get_issuance_entropy(input_index)), expected_entropy);
+}
+
+/// Asserts that the possibly confidential asset amount of the issuance or reissuance of the input equals `expected_amount`.
+/// Panics if the input does not exist or has no issuance or reissuance
+pub fn assert_issuance_asset_amount(input_index: u32, expected_amount: Amount1) {
+    assert_eq_amount1(unwrap(get_issuance_asset_amount(input_index)), expected_amount);
+}
+
+/// Asserts that the confidential asset amount of the issuance or reissuance of the input equals `expected_amount`.
+/// Panics if the input does not exist, has no issuance or reissuance, or if its amount is explicit
+pub fn assert_confidential_issuance_asset_amount(input_index: u32, expected_amount: Confidential1) {
+    assert_eq_confidential1(get_confidential_issuance_asset_amount(input_index), expected_amount);
+}
+
+/// Asserts that the explicit asset amount of the issuance or reissuance of the input equals `expected_amount`.
+/// Panics if the input does not exist, has no issuance or reissuance, or if its amount is confidential
+pub fn assert_explicit_issuance_asset_amount(input_index: u32, expected_amount: u64) {
+    assert_eq_64(get_explicit_issuance_asset_amount(input_index), expected_amount);
+}
+
+/// Asserts that the possibly confidential amount of the reissuance tokens of the input equals `expected_amount`.
+/// For a reissuance input the amount is `Right(0)`.
+/// Panics if the input does not exist or has no issuance or reissuance
+pub fn assert_reissuance_token_amount(input_index: u32, expected_amount: TokenAmount1) {
+    assert_eq_token_amount1(unwrap(get_reissuance_token_amount(input_index)), expected_amount);
+}
+
+/// Asserts that the confidential amount of the reissuance tokens of the input equals `expected_amount`.
+/// Panics if the input does not exist, has no issuance, is a reissuance, or if its amount is explicit
+pub fn assert_confidential_reissuance_token_amount(
+    input_index: u32,
+    expected_amount: Confidential1
+) {
+    assert_eq_confidential1(get_confidential_reissuance_token_amount(input_index), expected_amount);
+}
+
+/// Asserts that the explicit amount of the reissuance tokens of the input equals `expected_amount`.
+/// For a reissuance input the amount is 0.
+/// Panics if the input does not exist, has no issuance or reissuance, or if its amount is confidential
+pub fn assert_explicit_reissuance_token_amount(input_index: u32, expected_amount: u64) {
+    assert_eq_64(get_explicit_reissuance_token_amount(input_index), expected_amount);
+}

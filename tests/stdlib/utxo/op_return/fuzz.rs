@@ -1,3 +1,5 @@
+use simplex::fuzz::proptest::prelude::any;
+use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::Strategy;
 use simplex::fuzz::{FuzzCase, Mutations};
 use simplex::{FuzzMode, TestContext};
@@ -36,6 +38,13 @@ fn arb_entry_index() -> impl Strategy<Value = u32> {
 
 fn arb_position() -> impl Strategy<Value = (u32, u32)> {
     (arb_output_index(), arb_entry_index())
+}
+
+fn arb_position_higher_acception_rate() -> impl Strategy<Value = (u32, u32)> {
+    prop_oneof![
+       3 => (0..=ReferenceTxOutput::COUNT, 0..=MAX_ENTRIES),
+        1 => (any::<u32>(), any::<u32>()),
+    ]
 }
 
 // 0. get_entry_option
@@ -90,7 +99,7 @@ fn assert_has_entry_matches_reference(context: TestContext<FuzzMode>) {
     check(
         &context,
         reference_config(),
-        arb_position(),
+        arb_position_higher_acception_rate(),
         |(output, entry)| case::assert_has_entry(output, entry),
         |case| accept_if(null_datum(&witness::<Case>(case), case).flatten().is_some()),
     );

@@ -4,6 +4,7 @@ pub mod core;
 pub mod fuzz;
 pub mod fuzz_arb;
 pub mod helper;
+pub mod issuance_utils;
 pub mod numerics;
 pub mod u256_wrapper;
 pub mod uint;
