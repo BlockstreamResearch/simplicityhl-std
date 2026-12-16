@@ -5,7 +5,7 @@ use simplicityhl_std::artifacts::tests::asserts::derived_asserts::{
 };
 
 use crate::common::case::DispatchCase;
-use crate::common::confidential::{Amount1, Confidential1, confidential_amount1};
+use crate::common::confidential::{Amount1, Confidential1, TokenAmount1, confidential_amount1};
 use crate::common::numerics::U256;
 
 #[derive(Clone, Copy)]
@@ -74,7 +74,7 @@ pub fn assert_eq_amount1(a: Amount1, b: Amount1) -> Case {
     Case::new(FunctionToTest::AssertEqAmount1).amount(Some(a), Some(b))
 }
 
-pub fn assert_eq_token_amount1(a: Amount1, b: Amount1) -> Case {
+pub fn assert_eq_token_amount1(a: TokenAmount1, b: TokenAmount1) -> Case {
     Case::new(FunctionToTest::AssertEqTokenAmount1).amount(Some(a), Some(b))
 }
 
@@ -119,7 +119,7 @@ pub fn assert_none_amount1(value: Option<Amount1>) -> Case {
         .amount(value, Some(confidential_amount1((0, [0; 32]))))
 }
 
-pub fn assert_none_token_amount1(value: Option<Amount1>) -> Case {
+pub fn assert_none_token_amount1(value: Option<TokenAmount1>) -> Case {
     Case::new(FunctionToTest::AssertNoneTokenAmount1)
         .amount(value, Some(confidential_amount1((0, [0; 32]))))
 }

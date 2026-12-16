@@ -12,8 +12,7 @@ use crate::lib::utxo::getters::issuance::{
     get_confidential_reissuance_token_amount,
     get_explicit_reissuance_token_amount
 };
-use crate::lib::compare::eq_confidential1;
-use crate::lib::asserts::assert_eq_64;
+use crate::lib::asserts::{assert_eq_64, assert_eq_confidential1};
 
 use crate::tests::support::dispatch::is_selected;
 use crate::tests::support::expect::{
@@ -93,11 +92,9 @@ fn main() {
 
     match is_selected(7, fn_idx) {
         true => {
-            assert!(
-                eq_confidential1(
-                    get_confidential_issuance_asset_amount(input_index),
-                    expected_confidential_amount
-                )
+            assert_eq_confidential1(
+                get_confidential_issuance_asset_amount(input_index),
+                expected_confidential_amount
             );
         },
         false => (),
@@ -119,11 +116,9 @@ fn main() {
 
     match is_selected(10, fn_idx) {
         true => {
-            assert!(
-                eq_confidential1(
-                    get_confidential_reissuance_token_amount(input_index),
-                    expected_confidential_amount
-                )
+            assert_eq_confidential1(
+                get_confidential_reissuance_token_amount(input_index),
+                expected_confidential_amount
             );
         },
         false => (),
