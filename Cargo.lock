@@ -1890,9 +1890,9 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 
 [[package]]
 name = "smplx-build"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "121262fa90691dcbed0c29247fa783780cd6eee64a92f418d460252e3b6d4870"
+checksum = "828d6e477e568c64029d582ed894596b6e2d3d6eb29f633f18a4d2a295b8ba8c"
 dependencies = [
  "globwalk",
  "pathdiff",
@@ -1902,6 +1902,7 @@ dependencies = [
  "serde",
  "serde_json",
  "simplicityhl",
+ "smplx-sdk",
  "syn 3.0.9",
  "thiserror",
  "toml",
@@ -1910,9 +1911,9 @@ dependencies = [
 
 [[package]]
 name = "smplx-macros"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8abe8d226283ca77844fc0c227253b8197a01b73c37ccfb09406ed6d2466cc32"
+checksum = "2845d9ca6dc2a9c83e8457bfb373d05b3b09d20293cfb4041a56b66db1c909b2"
 dependencies = [
  "smplx-build",
  "smplx-test",
@@ -1921,9 +1922,9 @@ dependencies = [
 
 [[package]]
 name = "smplx-regtest"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cf95a564bc8069a215423f39c807e6b044562a6082a9127ca7ffcc84624420b2"
+checksum = "498fdfcbdeb39a3b9eb300b8acca04086c2c50239a462f2afec301525c229f13"
 dependencies = [
  "electrsd",
  "hex",
@@ -1937,9 +1938,9 @@ dependencies = [
 
 [[package]]
 name = "smplx-sdk"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bc679071f659e96eb756950c1669d048a12f66757f43be12f4434a786c27390f"
+checksum = "61c4b30c3f30ee2d4253c090327be6877ce6609f99d8a9507de79262999bff02"
 dependencies = [
  "bip39",
  "bitcoincore-rpc",
@@ -1955,9 +1956,9 @@ dependencies = [
 
 [[package]]
 name = "smplx-std"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c609c8211a058dd31aa61df49f2999373b39d2d8eb7500bb404e52a597738b3b"
+checksum = "9ba7e99779ef385d153ee89d13c64b537d0c8e7ced856b66373078bbd05be600"
 dependencies = [
  "either",
  "rand 0.10.3",
@@ -1971,9 +1972,9 @@ dependencies = [
 
 [[package]]
 name = "smplx-test"
-version = "0.3.1"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd2bd08882dea1d58a58cae7bf138b959f4fad6a8caed067dabcf70202e0987a"
+checksum = "14767136d235a688561da03a23dc22096d6d8c566d002f87f677c5dffb67c91f"
 dependencies = [
  "electrsd",
  "proc-macro2",
