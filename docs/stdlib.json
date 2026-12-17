@@ -875,6 +875,41 @@
     "description": "Assert that a Jacobian point equals an affine point, without normalizing the Jacobian point first.\n\n## Panics\nThe assertion fails, including when either point is off-curve."
   },
   {
+    "simplicityhl_name": "get_bool_slot_leaf",
+    "section": "Storage helpers",
+    "input_type": "bool",
+    "output_type": "u256",
+    "description": "Hash a `bool` as a storage leaf. Return the leaf hash that commits to the value in the Taproot tree."
+  },
+  {
+    "simplicityhl_name": "get_u64_slot_leaf",
+    "section": "Storage helpers",
+    "input_type": "u64",
+    "output_type": "u256",
+    "description": "Hash a `u64` as a storage leaf. Return the leaf hash that commits to the value in the Taproot tree."
+  },
+  {
+    "simplicityhl_name": "get_u256_slot_leaf",
+    "section": "Storage helpers",
+    "input_type": "u256",
+    "output_type": "u256",
+    "description": "Hash a raw 32-byte value as a storage leaf. The value is used as is, with no padding or conversion. Return the leaf hash that commits to the value in the Taproot tree."
+  },
+  {
+    "simplicityhl_name": "get_script_hash_for_tap_node",
+    "section": "Storage helpers",
+    "input_type": "u256",
+    "output_type": "u256",
+    "description": "Compute the output script hash for a Taproot tree with the given root. The result has the same format as `jet::current_script_hash` and `jet::output_script_hash`."
+  },
+  {
+    "simplicityhl_name": "get_script_hash_with_single_slot",
+    "section": "Storage helpers",
+    "input_type": "(u256, u256)",
+    "output_type": "u256",
+    "description": "Compute the script hash of a program that holds exactly one storage slot. Take the program's tapleaf hash and the raw 32-byte slot value, hash the value into a leaf, combine both leaves into a tap branch, and return the resulting output script hash. For several slots, build the tree manually and use `get_script_hash_for_tap_node`."
+  },
+  {
     "simplicityhl_name": "enforce_relative_distance",
     "section": "Timelocks",
     "input_type": "Distance",

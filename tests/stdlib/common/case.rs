@@ -26,6 +26,10 @@ pub trait DispatchCase: Sized + 'static {
             .unwrap_or_else(|error| panic!("{} does not compile: {error}", Self::PROGRAM_NAME))
     }
 
+    fn configure_storage(&self, program: Program) -> Program {
+        program
+    }
+
     #[track_caller]
     fn accepts(self) {
         self.check(Expect::Ok);
@@ -45,7 +49,8 @@ pub trait DispatchCase: Sized + 'static {
     #[track_caller]
     fn check(self, expect: Expect) {
         let tx: UnitTx = self.transaction();
+        let program = self.configure_storage(Self::program());
 
-        unit::check_in(&Self::program(), self.into_witness(), tx, expect);
+        unit::check_in(&program, self.into_witness(), tx, expect);
     }
 }

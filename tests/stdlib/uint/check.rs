@@ -9,11 +9,12 @@ use crate::uint::num::UintFuzz;
 /// Checks `cases` against one build of the program. Building it costs several times more than
 /// running a case, which adds up in exhaustive tests.
 pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Expect)>) {
-    let program = C::program();
+    let base_program = C::program();
 
     for (case, expect) in cases {
         let description = format!("{case:?}");
         let tx = case.transaction();
+        let program = case.configure_storage(base_program.clone());
 
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
             check_in(&program, case.into_witness(), tx, expect);
