@@ -1,0 +1,59 @@
+use crate::lib::u64::convert::u64_to_u256;
+
+/// Hashes a `bool` as a storage leaf.
+/// Returns the leaf hash that commits to the value in the Taproot tree
+pub fn get_bool_slot_leaf(value: bool) -> u256 {
+    let value_num: u256 = u64_to_u256(jet::left_pad_low_1_64(<bool>::into(value)));
+
+    let ctx: Ctx8 = jet::tapdata_init();
+    let ctx: Ctx8 = jet::sha_256_ctx_8_add_32(ctx, value_num);
+
+    jet::sha_256_ctx_8_finalize(ctx)
+}
+
+/// Hashes a `u64` as a storage leaf.
+/// Returns the leaf hash that commits to the value in the Taproot tree
+pub fn get_u64_slot_leaf(value: u64) -> u256 {
+    let value: u256 = u64_to_u256(value);
+
+    let ctx: Ctx8 = jet::tapdata_init();
+    let ctx: Ctx8 = jet::sha_256_ctx_8_add_32(ctx, value);
+
+    jet::sha_256_ctx_8_finalize(ctx)
+}
+
+/// Hashes a `u256` as a storage leaf.
+/// Returns the leaf hash that commits to the value in the Taproot tree
+pub fn get_u256_slot_leaf(value: u256) -> u256 {
+    let ctx: Ctx8 = jet::tapdata_init();
+    let ctx: Ctx8 = jet::sha_256_ctx_8_add_32(ctx, value);
+
+    jet::sha_256_ctx_8_finalize(ctx)
+}
+
+/// Computes the output script hash for a Taproot tree with the given root `tap_node`.
+/// 
+/// The result has the same format as `jet::current_script_hash()` and
+/// `jet::output_script_hash(i)`, so it can be compared with them directly
+pub fn get_script_hash_for_tap_node(tap_node: u256) -> u256 {
+    // Compute a TapTweak
+    let bip0341_key: u256 = 0x50929b74c1a04954b78b4b6035e97a5e078a5a0f28ec96d547bfee9ace803ac0;
+    let tweaked_key: u256 = jet::build_taptweak(bip0341_key, tap_node);
+
+    // Turn the TapTweak into a script hash
+    let ctx: Ctx8 = jet::sha_256_ctx_8_init();
+    let ctx: Ctx8 = jet::sha_256_ctx_8_add_2(ctx, 0x5120); // Segwit v1, length 32
+    let ctx: Ctx8 = jet::sha_256_ctx_8_add_32(ctx, tweaked_key);
+
+    jet::sha_256_ctx_8_finalize(ctx)
+}
+
+/// Computes the script hash of a program that holds exactly one storage slot.
+///
+/// Returns the full output script hash. For programs with several slots, build the tree
+/// yourself and call `get_script_hash_for_tap_node`
+pub fn get_script_hash_with_single_slot(tapleaf_hash: u256, slot_value: u256) -> u256 {
+    let tap_node: u256 = jet::build_tapbranch(tapleaf_hash, get_u256_slot_leaf(slot_value));
+
+    get_script_hash_for_tap_node(tap_node)
+}

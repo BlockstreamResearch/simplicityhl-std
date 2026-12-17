@@ -14,6 +14,7 @@
 - `enforce_relative_distance` and `enforce_relative_duration`, replacements for the deprecated `jet::check_lock_distance` and `jet::check_lock_duration`.
 - Functions for retrieving issuance and reissuance information.
 - Comparison and assert functions for `Confidential1`, `Amount1`, `TokenAmount1`.
+- Helper functions for Taproot storage.
 
 ### Changed
 - Bumped Simplex to 0.2.0.

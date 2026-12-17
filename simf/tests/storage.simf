@@ -1,0 +1,51 @@
+use crate::lib::asserts::assert_eq_256;
+
+use crate::lib::storage::{
+    get_bool_slot_leaf,
+    get_u64_slot_leaf,
+    get_u256_slot_leaf,
+    get_script_hash_for_tap_node,
+    get_script_hash_with_single_slot
+};
+
+use crate::tests::support::dispatch::is_selected;
+
+/// The program's only storage slot has `slot_leaf` as its leaf.
+fn assert_current_slot_leaf(slot_leaf: u256) {
+    let tap_node: u256 = jet::build_tapbranch(jet::tapleaf_hash(), slot_leaf);
+
+    assert_eq_256(jet::current_script_hash(), get_script_hash_for_tap_node(tap_node));
+}
+
+fn main() {
+    let fn_idx: u8 = witness::FUNCTION_INDEX;
+
+    let u256_value: u256 = witness::U256_VALUE;
+    let bool_value: bool = witness::BOOL_VALUE;
+    let u64_value: u64 = witness::U64_VALUE;
+    let tapleaf_hash: u256 = witness::TAPLEAF_HASH;
+
+    let expected_hash: u256 = witness::EXPECTED_HASH;
+
+    match is_selected(0, fn_idx) {
+        true => assert_current_slot_leaf(get_u256_slot_leaf(u256_value)),
+        false => {},
+    };
+
+    match is_selected(1, fn_idx) {
+        true => assert_current_slot_leaf(get_bool_slot_leaf(bool_value)),
+        false => {},
+    };
+
+    match is_selected(2, fn_idx) {
+        true => assert_current_slot_leaf(get_u64_slot_leaf(u64_value)),
+        false => {},
+    };
+
+    match is_selected(3, fn_idx) {
+        true => {
+            assert_eq_256(get_script_hash_with_single_slot(tapleaf_hash, u256_value), expected_hash)
+        },
+        false => {},
+    };
+}

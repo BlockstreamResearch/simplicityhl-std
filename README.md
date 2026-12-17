@@ -75,6 +75,8 @@ simf/lib
 │   └── Basic binary logic operations: `and`, `or`, `not`, `xor`.
 ├── compare.simf
 │   └── Comparison functions for `Confidential1`, `Amount1`, `TokenAmount1`.
+├── storage.simf
+│   └── Taproot storage helpers for slot leaf hashes and output script hashes.
 └── timelocks.simf
     └── Enforcement of relative timelocks (`Distance` and `Duration`).
 ```
