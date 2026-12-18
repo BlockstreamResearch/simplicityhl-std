@@ -1,6 +1,6 @@
 use std::cmp::Ordering;
 
-use simplex::{FuzzMode, TestContext};
+use simplex::elements::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
 use crate::uint::num::{Arith, UintFuzz};

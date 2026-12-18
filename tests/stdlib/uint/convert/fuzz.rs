@@ -1,7 +1,7 @@
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
 use crate::uint::num::UintFuzz;

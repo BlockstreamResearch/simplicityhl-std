@@ -6,23 +6,16 @@ mod binary;
 mod compare;
 mod secp256k1;
 mod timelocks;
-#[cfg(any())]
 mod u1;
 #[cfg(any())]
 mod u128;
-#[cfg(any())]
 mod u16;
-#[cfg(any())]
 mod u2;
 #[cfg(any())]
 mod u256;
-#[cfg(any())]
 mod u32;
-#[cfg(any())]
 mod u4;
-#[cfg(any())]
 mod u64;
-#[cfg(any())]
 mod u8;
 mod uint;
 mod utxo;

@@ -35,7 +35,7 @@ pub fn fitting<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T, c: T) -> C {
     C::new(a, b, c, expected)
 }
 
-/// An overflow and a wrong `expected` both fail as `AssertFailed`, so `expected` is the
+/// An overflow and a wrong `expected` both fail as `Rejection::Assertion`, so `expected` is the
 /// result without the overflow guard: only the guard can reject.
 pub fn overflows<C: MulDivCase<Uint = T>, T: UintFuzz>(a: T, b: T, c: T) -> C {
     C::new(a, b, c, unguarded_mul_div(a, b, c))
@@ -98,6 +98,10 @@ macro_rules! mul_div_tests {
 
             fn into_witness(self) -> MulDivWitness {
                 self.witness
+            }
+
+            fn program() -> MulDivProgram {
+                MulDivProgram::new(Self::arguments())
             }
         }
 

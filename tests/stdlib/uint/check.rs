@@ -1,14 +1,19 @@
 use std::fmt::Debug;
 use std::panic::{self, AssertUnwindSafe};
 
+use simplex::elements::{TestContext, UnitMode};
+use simplex::{Outcome, Rejection};
+
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect::{self, AssertFailed};
 use crate::common::unit::check_in;
 use crate::uint::num::UintFuzz;
 
 /// Checks `cases` against one build of the program. Building it costs several times more than
 /// running a case, which adds up in exhaustive tests.
-pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Expect)>) {
+pub fn check_all<C: DispatchCase + Debug>(
+    ctx: &TestContext<UnitMode>,
+    cases: impl IntoIterator<Item = (C, Outcome)>,
+) {
     let program = C::program();
 
     for (case, expect) in cases {
@@ -16,7 +21,7 @@ pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Ex
         let tx = case.unit_tx();
 
         let result = panic::catch_unwind(AssertUnwindSafe(|| {
-            check_in(&program, case.into_witness(), tx, expect);
+            check_in(ctx, program.as_ref(), case.into_witness(), tx, expect);
         }));
 
         if let Err(panic) = result {
@@ -27,13 +32,21 @@ pub fn check_all<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = (C, Ex
 }
 
 /// Checks that every case passes.
-pub fn accepted<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = C>) {
-    check_all(cases.into_iter().map(|case| (case, Expect::Ok)));
+pub fn accepted<C: DispatchCase + Debug>(
+    ctx: &TestContext<UnitMode>,
+    cases: impl IntoIterator<Item = C>,
+) {
+    check_all(ctx, cases.into_iter().map(|case| (case, Outcome::Accepted)));
 }
 
 /// Checks that every case fails an assertion.
-pub fn rejected<C: DispatchCase + Debug>(cases: impl IntoIterator<Item = C>) {
-    check_all(cases.into_iter().map(|case| (case, AssertFailed)));
+pub fn rejected<C: DispatchCase + Debug>(
+    ctx: &TestContext<UnitMode>,
+    cases: impl IntoIterator<Item = C>,
+) {
+    let assertion = Outcome::Rejected(Rejection::Assertion);
+
+    check_all(ctx, cases.into_iter().map(|case| (case, assertion)));
 }
 
 /// The largest domain, in bits, that the tests check value by value and bit by bit.
