@@ -1,9 +1,9 @@
+use simplex::elements::{FuzzCase, FuzzMode, TestContext};
+use simplex::fuzz::Mutations;
 use simplex::fuzz::proptest::prelude::any;
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{FuzzCase, Mutations};
 use simplex::simplicityhl::elements::Sequence;
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{FuzzConfig, accept_if, check, witness};
 use crate::common::unit::SPENT_INPUT;

@@ -1,4 +1,4 @@
-use simplex::transaction::FinalTransaction;
+use simplex::elements::FinalTransaction;
 
 use simplicityhl_std::artifacts::tests::timelocks::TimelocksProgram as TimelocksTestProgram;
 use simplicityhl_std::artifacts::tests::timelocks::derived_timelocks::{
@@ -78,6 +78,10 @@ impl DispatchCase for Case {
 
     fn into_witness(self) -> TimelocksTestWitness {
         self.witness
+    }
+
+    fn program() -> TimelocksTestProgram {
+        TimelocksTestProgram::new(Self::arguments())
     }
 
     fn transaction(&self) -> Option<FinalTransaction> {

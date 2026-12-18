@@ -1,5 +1,5 @@
+use simplex::elements::FinalTransaction;
 use simplex::simplicityhl::elements::Sequence;
-use simplex::transaction::FinalTransaction;
 
 use crate::common::unit::{SPENT_INPUT, default_tx};
 

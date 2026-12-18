@@ -8,7 +8,6 @@ mod binary;
 #[cfg(any())]
 mod compare;
 mod secp256k1;
-#[cfg(any())]
 mod timelocks;
 #[cfg(any())]
 mod u1;
