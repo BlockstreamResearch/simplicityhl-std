@@ -5,6 +5,5 @@ mod asserts;
 mod blindable;
 #[cfg(any())]
 mod getters;
-#[cfg(any())]
 mod op_return;
 mod tx_utils;

@@ -1,8 +1,8 @@
 use simplex::either::Either;
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, Utxo};
 use simplex::simplicityhl::elements::opcodes::{self, All};
 use simplex::simplicityhl::elements::script::Builder;
 use simplex::simplicityhl::elements::{AssetId, Script};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
 
 /// One entry of a null data (`OP_RETURN`) output, as [`jet::output_null_datum`] returns it:
 /// - `Left((x, sha256(data)))`: pushed data, `x` is 0 for an immediate push and 1, 2, 3 for
@@ -98,7 +98,7 @@ pub fn empty_op_return_output() -> PartialOutput {
 /// A transaction with a placeholder input 0 for the program and `outputs`.
 pub fn tx_with_outputs(outputs: impl IntoIterator<Item = PartialOutput>) -> FinalTransaction {
     let mut tx = FinalTransaction::new();
-    tx.add_input(PartialInput::new(UTXO::default()), None);
+    tx.add_input(PartialInput::new(Utxo::default()), None);
 
     for output in outputs {
         tx.add_output(output);

@@ -1,6 +1,6 @@
+use simplex::elements::{FuzzCase, FuzzMode, TestContext};
+use simplex::fuzz::Mutations;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{FuzzCase, Mutations};
-use simplex::{FuzzMode, TestContext};
 
 use simplicityhl_std::artifacts::tests::utxo::op_return::derived_op_return::OpReturnWitness as OpReturnTestWitness;
 
