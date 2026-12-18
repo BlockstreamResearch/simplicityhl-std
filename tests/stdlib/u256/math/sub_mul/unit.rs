@@ -1,7 +1,9 @@
 use primitive_types::U256;
 
+use simplex::elements::{TestContext, UnitMode};
+use simplex::{Outcome, Rejection};
+
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect::PrunedBranch;
 use crate::u256::support::{POW_255, halves, join, pairs, values, words};
 use crate::uint::check::{accepted, check_all, rejected};
 use crate::uint::wrong::{wrong_flagged, wrong_wide};
@@ -23,15 +25,18 @@ fn wrong_640((top, middle, low): Wide640) -> [Wide640; 6] {
 
 // 0. sub_256_borrow
 
-#[test]
-fn sub_256_borrow_matches_reference() {
-    accepted(pairs().map(|(a, b)| case::sub_256_borrow_reference(a, b)));
+#[simplex::unit]
+fn sub_256_borrow_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().map(|(a, b)| case::sub_256_borrow_reference(a, b)),
+    );
 }
 
-#[test]
-fn sub_256_borrow_half_boundaries() {
+#[simplex::unit]
+fn sub_256_borrow_half_boundaries(ctx: TestContext<UnitMode>) {
     // Equal low halves: no borrow from the low half into the high one.
-    case::sub_256_borrow(join(7, 9), join(3, 9), (NO_BORROW, join(4, 0))).accepts();
+    case::sub_256_borrow(join(7, 9), join(3, 9), (NO_BORROW, join(4, 0))).accepts(&ctx);
 
     // Low halves that differ by a whole half.
     case::sub_256_borrow(
@@ -39,88 +44,112 @@ fn sub_256_borrow_half_boundaries() {
         join(7, 0),
         (BORROW, join(u128::MAX - 3, u128::MAX)),
     )
-    .accepts();
+    .accepts(&ctx);
 
-    case::sub_256_borrow(U256::MAX, U256::zero(), (NO_BORROW, U256::MAX)).accepts();
-    case::sub_256_borrow(U256::zero(), U256::MAX, (BORROW, U256::one())).accepts();
+    case::sub_256_borrow(U256::MAX, U256::zero(), (NO_BORROW, U256::MAX)).accepts(&ctx);
+    case::sub_256_borrow(U256::zero(), U256::MAX, (BORROW, U256::one())).accepts(&ctx);
 }
 
-#[test]
-fn sub_256_borrow_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        wrong_flagged(sub_reference(a, b)).map(|wrong| case::sub_256_borrow(a, b, wrong))
-    }));
+#[simplex::unit]
+fn sub_256_borrow_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            wrong_flagged(sub_reference(a, b)).map(|wrong| case::sub_256_borrow(a, b, wrong))
+        }),
+    );
 }
 
 // 1. mul_256_wide
 
-#[test]
-fn mul_256_wide_matches_reference() {
-    accepted(pairs().map(|(a, b)| case::mul_256_wide_reference(a, b)));
+#[simplex::unit]
+fn mul_256_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().map(|(a, b)| case::mul_256_wide_reference(a, b)),
+    );
 }
 
-#[test]
-fn mul_256_wide_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        wrong_wide(mul_wide(a, b), 256).map(|wrong| case::mul_256_wide(a, b, wrong))
-    }));
+#[simplex::unit]
+fn mul_256_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            wrong_wide(mul_wide(a, b), 256).map(|wrong| case::mul_256_wide(a, b, wrong))
+        }),
+    );
 }
 
 // 2. mul_256_64_wide
 
-#[test]
-fn mul_256_64_wide_matches_reference() {
-    accepted(values().into_iter().flat_map(|a| {
-        words()
-            .into_iter()
-            .map(move |b| case::mul_256_64_wide_reference(a, b))
-    }));
+#[simplex::unit]
+fn mul_256_64_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words()
+                .into_iter()
+                .map(move |b| case::mul_256_64_wide_reference(a, b))
+        }),
+    );
 }
 
-#[test]
-fn mul_256_64_wide_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        words().into_iter().flat_map(move |b| {
-            wrong_wide(mul_wide(a, U256::from(b)), 64)
-                .map(|wrong| case::mul_256_64_wide(a, b, wrong))
-        })
-    }));
+#[simplex::unit]
+fn mul_256_64_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words().into_iter().flat_map(move |b| {
+                wrong_wide(mul_wide(a, U256::from(b)), 64)
+                    .map(|wrong| case::mul_256_64_wide(a, b, wrong))
+            })
+        }),
+    );
 }
 
 // 3. mul_256_128_wide
 
-#[test]
-fn mul_256_128_wide_matches_reference() {
-    accepted(values().into_iter().flat_map(|a| {
-        halves()
-            .into_iter()
-            .map(move |b| case::mul_256_128_wide_reference(a, b))
-    }));
+#[simplex::unit]
+fn mul_256_128_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            halves()
+                .into_iter()
+                .map(move |b| case::mul_256_128_wide_reference(a, b))
+        }),
+    );
 }
 
-#[test]
-fn mul_256_128_wide_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        halves().into_iter().flat_map(move |b| {
-            wrong_wide(mul_wide(a, U256::from(b)), 128)
-                .map(|wrong| case::mul_256_128_wide(a, b, wrong))
-        })
-    }));
+#[simplex::unit]
+fn mul_256_128_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            halves().into_iter().flat_map(move |b| {
+                wrong_wide(mul_wide(a, U256::from(b)), 128)
+                    .map(|wrong| case::mul_256_128_wide(a, b, wrong))
+            })
+        }),
+    );
 }
 
 // 4. mul_512_128_wide
 
-#[test]
-fn mul_512_128_wide_matches_reference() {
-    accepted(pairs().flat_map(|a| {
-        halves()
-            .into_iter()
-            .map(move |c| case::mul_512_128_wide_reference(a, c))
-    }));
+#[simplex::unit]
+fn mul_512_128_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().flat_map(|a| {
+            halves()
+                .into_iter()
+                .map(move |c| case::mul_512_128_wide_reference(a, c))
+        }),
+    );
 }
 
-#[test]
-fn mul_512_128_wide_carries_into_top() {
+#[simplex::unit]
+fn mul_512_128_wide_carries_into_top(ctx: TestContext<UnitMode>) {
     // (2^512 - 1) * (2^128 - 1) = 2^640 - 2^512 - 2^128 + 1.
     let expected = (
         u128::MAX - 1,
@@ -128,22 +157,26 @@ fn mul_512_128_wide_carries_into_top() {
         U256::MAX - U256::from(u128::MAX) + 1,
     );
 
-    case::mul_512_128_wide((U256::MAX, U256::MAX), u128::MAX, expected).accepts();
+    case::mul_512_128_wide((U256::MAX, U256::MAX), u128::MAX, expected).accepts(&ctx);
 }
 
-#[test]
-fn mul_512_128_wide_rejects_wrong_result() {
-    rejected(pairs().flat_map(|a| {
-        [1, u128::MAX].into_iter().flat_map(move |c| {
-            wrong_640(mul_512_128_reference(a, c)).map(|wrong| case::mul_512_128_wide(a, c, wrong))
-        })
-    }));
+#[simplex::unit]
+fn mul_512_128_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|a| {
+            [1, u128::MAX].into_iter().flat_map(move |c| {
+                wrong_640(mul_512_128_reference(a, c))
+                    .map(|wrong| case::mul_512_128_wide(a, c, wrong))
+            })
+        }),
+    );
 }
 
 // 5. mul_256_128
 
-#[test]
-fn mul_256_128_matches_reference() {
+#[simplex::unit]
+fn mul_256_128_matches_reference(ctx: TestContext<UnitMode>) {
     let fitting = values().into_iter().flat_map(|a| {
         halves()
             .into_iter()
@@ -151,35 +184,41 @@ fn mul_256_128_matches_reference() {
             .map(move |b| case::mul_256_128_reference(a, b))
     });
 
-    accepted(fitting);
+    accepted(&ctx, fitting);
 }
 
-#[test]
-fn mul_256_128_largest_product() {
+#[simplex::unit]
+fn mul_256_128_largest_product(ctx: TestContext<UnitMode>) {
     // (2^128 + 1) * (2^128 - 1) = 2^256 - 1.
-    case::mul_256_128(join(1, 1), u128::MAX, U256::MAX).accepts();
+    case::mul_256_128(join(1, 1), u128::MAX, U256::MAX).accepts(&ctx);
 }
 
-#[test]
-fn mul_256_128_rejects_overflow() {
-    rejected([
-        case::mul_256_128_unguarded(U256::MAX, 2),
-        case::mul_256_128_unguarded(join(2, 0), u128::MAX),
-        case::mul_256_128_unguarded(join(1, 2), u128::MAX),
-    ]);
+#[simplex::unit]
+fn mul_256_128_rejects_overflow(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        [
+            case::mul_256_128_unguarded(U256::MAX, 2),
+            case::mul_256_128_unguarded(join(2, 0), u128::MAX),
+            case::mul_256_128_unguarded(join(1, 2), u128::MAX),
+        ],
+    );
 }
 
-#[test]
-fn mul_256_128_rejects_wrong_result() {
-    rejected([
-        case::mul_256_128(U256::from(6), 7, U256::from(43)),
-        case::mul_256_128(join(1, 1), u128::MAX, U256::MAX ^ POW_255),
-    ]);
+#[simplex::unit]
+fn mul_256_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        [
+            case::mul_256_128(U256::from(6), 7, U256::from(43)),
+            case::mul_256_128(join(1, 1), u128::MAX, U256::MAX ^ POW_255),
+        ],
+    );
 }
 
 // Every arm `unwrap`s `expected`.
-#[test]
-fn rejects_missing_expected() {
+#[simplex::unit]
+fn rejects_missing_expected(ctx: TestContext<UnitMode>) {
     let (two, three) = (U256::from(2), U256::from(3));
 
     let cases = [
@@ -191,5 +230,13 @@ fn rejects_missing_expected() {
         case::mul_256_128_reference(two, 3),
     ];
 
-    check_all(cases.map(|case| (case.without_expected(), PrunedBranch)));
+    check_all(
+        &ctx,
+        cases.map(|case| {
+            (
+                case.without_expected(),
+                Outcome::Rejected(Rejection::Unwrap),
+            )
+        }),
+    );
 }

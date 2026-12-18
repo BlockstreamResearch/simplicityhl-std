@@ -253,4 +253,8 @@ impl DispatchCase for Case {
     fn into_witness(self) -> AssertsTestWitness {
         self.witness
     }
+
+    fn program() -> AssertsTestProgram {
+        AssertsTestProgram::new(Self::arguments())
+    }
 }

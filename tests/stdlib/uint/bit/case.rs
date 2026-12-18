@@ -196,6 +196,10 @@ macro_rules! bit_tests {
             fn into_witness(self) -> BitWitness {
                 self.witness
             }
+
+            fn program() -> BitProgram {
+                BitProgram::new(Self::arguments())
+            }
         }
 
         impl $crate::uint::bit::case::BitCase for Case {

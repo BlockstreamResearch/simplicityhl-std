@@ -99,6 +99,10 @@ impl DispatchCase for Case {
         SubMulArguments {}
     }
 
+    fn program() -> SubMulProgram {
+        SubMulProgram::new(Self::arguments())
+    }
+
     fn into_witness(self) -> SubMulWitness {
         self.witness
     }

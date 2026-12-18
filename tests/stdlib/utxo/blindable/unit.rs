@@ -1,28 +1,28 @@
-use simplex::transaction::FinalTransaction;
+use simplex::Rejection;
+use simplex::elements::{FinalTransaction, TestContext, UnitMode};
 
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect::{AssertFailed, PrunedBranch};
 use crate::utxo::blindable::case::{Blindable, Case, Expected, FunctionToTest};
 use crate::utxo::tx_utils::{
     CONFIDENTIAL, EXPLICIT, IndexType, MISSING, PROGRAM, Repr, reference_tx, txout,
 };
 
 /// `function` passes on every entry it reads in a representation it accepts.
-pub fn accepts<B: Blindable>(function: FunctionToTest) {
+pub fn accepts<B: Blindable>(ctx: &TestContext<UnitMode>, function: FunctionToTest) {
     for (tx, index_type, index) in entries(function, accepted::<B>(function)) {
         let expected = read::<B>(function, &tx, index_type, index);
 
         Case::<B>::new(function, index_type, index)
             .expect(expected)
             .in_tx(tx)
-            .accepts();
+            .accepts(ctx);
     }
 }
 
 /// `function` fails the comparison against a value one component off, and against the value of
 /// another entry: the output at an input's index and the other way round, or another input for
 /// the current functions.
-pub fn rejects_wrong_value<B: Blindable>(function: FunctionToTest) {
+pub fn rejects_wrong_value<B: Blindable>(ctx: &TestContext<UnitMode>, function: FunctionToTest) {
     let (tx, baseline) = baseline(function);
 
     let targets: Vec<_> = match function.index_types() {
@@ -41,13 +41,13 @@ pub fn rejects_wrong_value<B: Blindable>(function: FunctionToTest) {
             Case::<B>::new(function, index_type, index)
                 .expect(wrong)
                 .in_tx(tx.clone())
-                .rejects(AssertFailed);
+                .rejects(ctx, Rejection::Assertion);
         }
     }
 }
 
 /// `function` fails before comparing on an entry in a representation it does not accept.
-pub fn rejects_other_repr<B: Blindable>(function: FunctionToTest) {
+pub fn rejects_other_repr<B: Blindable>(ctx: &TestContext<UnitMode>, function: FunctionToTest) {
     let (tx, baseline) = baseline(function);
 
     let index_type = function
@@ -67,12 +67,12 @@ pub fn rejects_other_repr<B: Blindable>(function: FunctionToTest) {
         Case::<B>::new(function, index_type, index)
             .expect(expected)
             .in_tx(tx)
-            .rejects(PrunedBranch);
+            .rejects(ctx, Rejection::Unwrap);
     }
 }
 
 /// `function` fails before comparing on an index past the last entry.
-pub fn rejects_missing_index<B: Blindable>(function: FunctionToTest) {
+pub fn rejects_missing_index<B: Blindable>(ctx: &TestContext<UnitMode>, function: FunctionToTest) {
     let (tx, baseline) = baseline(function);
 
     for &index_type in function.index_types() {
@@ -82,7 +82,7 @@ pub fn rejects_missing_index<B: Blindable>(function: FunctionToTest) {
             Case::<B>::new(function, index_type, index)
                 .expect(expected)
                 .in_tx(tx.clone())
-                .rejects(PrunedBranch);
+                .rejects(ctx, Rejection::Unwrap);
         }
     }
 }

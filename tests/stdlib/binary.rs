@@ -1,14 +1,21 @@
+use simplex::Outcome;
+use simplex::elements::{TestContext, UnitMode};
+
 use simplicityhl_std::artifacts::tests::binary::BinaryProgram as BinaryTestProgram;
 use simplicityhl_std::artifacts::tests::binary::derived_binary::{
     BinaryArguments as BinaryTestArguments, BinaryWitness as BinaryTestWitness,
 };
 
-use crate::common::core::Expect;
 use crate::common::unit;
 
-#[test]
-fn all_ops() {
-    let program = BinaryTestProgram::new(&BinaryTestArguments {});
+#[simplex::unit]
+fn all_ops(ctx: TestContext<UnitMode>) {
+    let program = BinaryTestProgram::new(BinaryTestArguments {});
 
-    unit::check(program.as_ref(), BinaryTestWitness {}, Expect::Ok);
+    unit::check(
+        &ctx,
+        program.as_ref(),
+        BinaryTestWitness {},
+        Outcome::Accepted,
+    );
 }

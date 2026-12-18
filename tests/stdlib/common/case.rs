@@ -1,13 +1,12 @@
+use simplex::elements::{Elements, FinalTransaction, TestContext, UnitMode};
 use simplex::fuzz::FuzzProgramTrait;
-use simplex::program::{Program, ProgramSchema};
-use simplex::simplicityhl::Arguments;
-use simplex::transaction::FinalTransaction;
+use simplex::program::ProgramSchema;
+use simplex::{Outcome, Rejection};
 
-use crate::common::core::Expect;
 use crate::common::unit::{self, UnitTx};
 
 pub trait DispatchCase: Sized + 'static {
-    type Program: FuzzProgramTrait;
+    type Program: FuzzProgramTrait<Elements>;
 
     const PROGRAM_NAME: &'static str = "program";
 
@@ -15,37 +14,37 @@ pub trait DispatchCase: Sized + 'static {
 
     fn into_witness(self) -> <Self::Program as ProgramSchema>::Witness;
 
+    fn program() -> Self::Program;
+
     fn transaction(&self) -> Option<FinalTransaction> {
         None
     }
 
-    fn program() -> Program {
-        let arguments: Arguments = Self::arguments().into();
-
-        Self::Program::build_program(&arguments)
-            .unwrap_or_else(|error| panic!("{} does not compile: {error}", Self::PROGRAM_NAME))
+    /// Used for cases when the `Case` can't express needed transaction with `FinalTransaction` API.
+    fn unit_tx(&self) -> UnitTx {
+        self.transaction().into()
     }
 
     #[track_caller]
-    fn accepts(self) {
-        self.check(Expect::Ok);
+    fn accepts(self, ctx: &TestContext<UnitMode>) {
+        self.check(ctx, Outcome::Accepted);
     }
 
     #[track_caller]
-    fn rejects(self, reason: Expect) {
-        assert_ne!(
-            reason,
-            Expect::Ok,
-            "use `accepts` for cases that must succeed"
+    fn rejects(self, ctx: &TestContext<UnitMode>, rejection: Rejection) {
+        self.check(ctx, Outcome::Rejected(rejection));
+    }
+
+    #[track_caller]
+    fn check(self, ctx: &TestContext<UnitMode>, expect: Outcome) {
+        let tx = self.unit_tx();
+
+        unit::check_in(
+            ctx,
+            Self::program().as_ref(),
+            self.into_witness(),
+            tx,
+            expect,
         );
-
-        self.check(reason);
-    }
-
-    #[track_caller]
-    fn check(self, expect: Expect) {
-        let tx: UnitTx = self.transaction();
-
-        unit::check_in(&Self::program(), self.into_witness(), tx, expect);
     }
 }

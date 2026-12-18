@@ -61,6 +61,10 @@ impl DispatchCase for Case {
         AddArguments {}
     }
 
+    fn program() -> AddProgram {
+        AddProgram::new(Self::arguments())
+    }
+
     fn into_witness(self) -> AddWitness {
         self.witness
     }

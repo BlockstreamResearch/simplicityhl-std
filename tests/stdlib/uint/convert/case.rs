@@ -97,6 +97,10 @@ macro_rules! convert_tests {
             fn into_witness(self) -> ConvertWitness {
                 self.witness
             }
+
+            fn program() -> ConvertProgram {
+                ConvertProgram::new(Self::arguments())
+            }
         }
 
         impl<const INDEX: u8> $crate::uint::convert::case::ConvertCase for Conversion<INDEX> {

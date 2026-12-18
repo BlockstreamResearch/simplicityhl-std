@@ -3,12 +3,12 @@ use std::ops::{BitAnd, BitOr, BitXor, RangeInclusive, Shl, Shr};
 
 use primitive_types::{U256, U512};
 
+use simplex::Rejection;
 use simplex::fuzz::proptest::arbitrary::Arbitrary;
 use simplex::fuzz::proptest::prelude::{Just, any};
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
 use simplex::program::ProgramSchema;
 
-use crate::common::core::Expect;
 use crate::common::u256_wrapper::U256Wrapper;
 use crate::common::uint::TestUint;
 
@@ -36,7 +36,7 @@ pub trait UintFuzz:
 {
     /// How the safe `div` rejects a zero divisor: up to u64 it `unwrap`s `checked_div`, u128
     /// and u256 assert the divisor in `div_mod_128` and `div_mod_256`.
-    const DIV_BY_ZERO: Expect = Expect::PrunedBranch;
+    const DIV_BY_ZERO: Rejection = Rejection::Unwrap;
 
     /// The name of the `math` test program, [`TestUint::Program`], in messages.
     const MATH_PROGRAM: &'static str;
@@ -207,7 +207,7 @@ macro_rules! impl_uint {
         }
 
         impl UintFuzz for $t {
-            $(const DIV_BY_ZERO: Expect = Expect::$div_by_zero;)?
+            $(const DIV_BY_ZERO: Rejection = Rejection::$div_by_zero;)?
 
             const MATH_PROGRAM: &'static str =
                 concat!(stringify!($w), $("::", stringify!($module)),+);
@@ -290,7 +290,7 @@ impl_uint!(u8 => u16, u16 => u32, u32 => u64, u64 => u128);
 impl_uint!(
     u128 => U256;
     math::api::{ApiProgram, derived_api::{ApiArguments, ApiWitness}};
-    div_by_zero: AssertFailed
+    div_by_zero: Assertion
 );
 
 impl_uint!(@impl u256 as U256Wrapper => U512;
@@ -303,5 +303,5 @@ impl_uint!(@impl u256 as U256Wrapper => U512;
         mul_bound: U256Wrapper(U256([0, 0, 1, 0])),
     };
     arb: { any: arb_any_u256, range: arb_range_u256 };
-    div_by_zero: AssertFailed
+    div_by_zero: Assertion
 );

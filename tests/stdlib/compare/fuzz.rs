@@ -1,4 +1,4 @@
-use simplex::{FuzzMode, TestContext};
+use simplex::elements::{FuzzMode, TestContext};
 
 use crate::common::confidential::{confidential_amount1, explicit_amount1};
 use crate::common::fuzz::{accepts, rejects};

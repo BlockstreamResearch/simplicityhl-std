@@ -108,6 +108,10 @@ impl DispatchCase for Case {
     fn into_witness(self) -> U128PrimitivesTestWitness {
         self.witness
     }
+
+    fn program() -> U128PrimitivesTestProgram {
+        U128PrimitivesTestProgram::new(Self::arguments())
+    }
 }
 
 // 0. add_128_carry

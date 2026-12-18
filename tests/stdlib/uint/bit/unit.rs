@@ -1,18 +1,28 @@
-use crate::common::core::Expect::{self, AssertFailed, PrunedBranch};
+use simplex::elements::{TestContext, UnitMode};
+use simplex::{Outcome, Rejection};
+
 use crate::uint::check::{EXHAUSTIVE_BITS, check_all, edge_pairs, edges};
 use crate::uint::num::UintFuzz;
 
 use super::case::{self, BitCase, BitOp, Operands};
 
-pub fn matches_reference<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp) {
+pub fn matches_reference<C: BitCase<Uint = T>, T: UintFuzz>(
+    ctx: &TestContext<UnitMode>,
+    op: BitOp,
+) {
     check_all(
-        inputs::<C, T>(op).map(|operands| (case::reference::<C, T>(op, operands), Expect::Ok)),
+        ctx,
+        inputs::<C, T>(op)
+            .map(|operands| (case::reference::<C, T>(op, operands), Outcome::Accepted)),
     );
 }
 
 /// Flips result bits one at a time, all of them on a small domain, otherwise the lowest and
 /// the highest, so a check missing on any end of the result is caught.
-pub fn rejects_wrong_expected<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp) {
+pub fn rejects_wrong_expected<C: BitCase<Uint = T>, T: UintFuzz>(
+    ctx: &TestContext<UnitMode>,
+    op: BitOp,
+) {
     let bits = op.result_bits(C::BITS);
     let flipped_bits: Vec<u32> = if bits <= EXHAUSTIVE_BITS {
         (0..bits).collect()
@@ -20,18 +30,31 @@ pub fn rejects_wrong_expected<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp) {
         vec![0, bits - 1]
     };
 
-    check_all(inputs::<C, T>(op).flat_map(|operands| {
-        flipped_bits
-            .clone()
-            .into_iter()
-            .map(move |bit| (case::wrong_bit::<C, T>(op, operands, bit), AssertFailed))
-    }));
+    check_all(
+        ctx,
+        inputs::<C, T>(op).flat_map(|operands| {
+            flipped_bits.clone().into_iter().map(move |bit| {
+                (
+                    case::wrong_bit::<C, T>(op, operands, bit),
+                    Outcome::Rejected(Rejection::Assertion),
+                )
+            })
+        }),
+    );
 }
 
-pub fn rejects_missing_expected<C: BitCase<Uint = T>, T: UintFuzz>(op: BitOp) {
+pub fn rejects_missing_expected<C: BitCase<Uint = T>, T: UintFuzz>(
+    ctx: &TestContext<UnitMode>,
+    op: BitOp,
+) {
     check_all(
-        inputs::<C, T>(op)
-            .map(|operands| (case::missing_expected::<C, T>(op, operands), PrunedBranch)),
+        ctx,
+        inputs::<C, T>(op).map(|operands| {
+            (
+                case::missing_expected::<C, T>(op, operands),
+                Outcome::Rejected(Rejection::Unwrap),
+            )
+        }),
     );
 }
 

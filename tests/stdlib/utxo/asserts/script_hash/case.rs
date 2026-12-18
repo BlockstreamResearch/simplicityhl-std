@@ -1,4 +1,4 @@
-use simplex::transaction::FinalTransaction;
+use simplex::elements::FinalTransaction;
 
 use simplicityhl_std::artifacts::tests::utxo::asserts::script_hash::ScriptHashProgram as ScriptHashTestProgram;
 use simplicityhl_std::artifacts::tests::utxo::asserts::script_hash::derived_script_hash::{
@@ -85,6 +85,10 @@ impl DispatchCase for Case {
 
     fn into_witness(self) -> ScriptHashTestWitness {
         self.witness
+    }
+
+    fn program() -> ScriptHashTestProgram {
+        ScriptHashTestProgram::new(Self::arguments())
     }
 
     fn transaction(&self) -> Option<FinalTransaction> {

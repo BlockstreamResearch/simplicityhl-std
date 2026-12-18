@@ -91,6 +91,10 @@ macro_rules! comparison_tests {
             fn into_witness(self) -> ComparisonWitness {
                 self.witness
             }
+
+            fn program() -> ComparisonProgram {
+                ComparisonProgram::new(Self::arguments())
+            }
         }
 
         impl $crate::uint::comparison::case::ComparisonCase for Case {

@@ -1,6 +1,5 @@
+use simplex::elements::{FinalTransaction, IssuanceInput, PartialInput, PartialOutput};
 use simplex::simplicityhl::elements::{AssetEntropy, AssetId, Script};
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput};
 
 use crate::utxo::tx_utils::{INPUT_TAG, MISSING, OP_2, Repr, asset_id, input};
 

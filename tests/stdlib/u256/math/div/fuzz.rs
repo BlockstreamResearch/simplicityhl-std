@@ -1,8 +1,8 @@
 use primitive_types::U256;
 
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
 use crate::u256::support::{POW_128, arb_non_zero_u256, arb_range, arb_u256, join};

@@ -226,4 +226,8 @@ impl DispatchCase for Case {
     fn into_witness(self) -> Secp256k1OperationsTestWitness {
         self.witness
     }
+
+    fn program() -> Secp256k1OperationsTestProgram {
+        Secp256k1OperationsTestProgram::new(Self::arguments())
+    }
 }

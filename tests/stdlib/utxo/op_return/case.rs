@@ -1,4 +1,4 @@
-use simplex::transaction::{FinalTransaction, PartialOutput};
+use simplex::elements::{FinalTransaction, PartialOutput};
 
 use simplicityhl_std::artifacts::tests::utxo::op_return::OpReturnProgram as OpReturnTestProgram;
 use simplicityhl_std::artifacts::tests::utxo::op_return::derived_op_return::{
@@ -186,6 +186,10 @@ impl DispatchCase for Case {
 
     fn into_witness(self) -> OpReturnTestWitness {
         self.witness
+    }
+
+    fn program() -> OpReturnTestProgram {
+        OpReturnTestProgram::new(Self::arguments())
     }
 
     fn transaction(&self) -> Option<FinalTransaction> {

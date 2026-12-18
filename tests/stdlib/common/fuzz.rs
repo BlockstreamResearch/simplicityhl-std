@@ -1,15 +1,13 @@
 use std::fmt::Debug;
 
+use simplex::elements::{FinalTransaction, FuzzCase, FuzzMode, Scenario, TestContext};
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{Expect, FuzzCase, FuzzProgramValues, Mutations, Scenario};
+use simplex::fuzz::{Expect, FuzzProgramValues, Mutations};
 use simplex::program::ProgramSchema;
 use simplex::simplicityhl::Arguments;
-use simplex::transaction::FinalTransaction;
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::case::DispatchCase;
-
-const DEFAULT_SPENT_INPUT: usize = 0;
+use crate::common::unit::SPENT_INPUT;
 
 type WitnessOf<C> = <<C as DispatchCase>::Program as ProgramSchema>::Witness;
 
@@ -155,7 +153,7 @@ fn run<C, T>(
 
     let mut program = scenario
         .add::<C::Program>(C::PROGRAM_NAME)
-        .spends(DEFAULT_SPENT_INPUT)
+        .spends(SPENT_INPUT)
         .custom_strategy(values);
 
     if let Some(bind) = bind {

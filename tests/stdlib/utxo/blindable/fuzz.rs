@@ -1,9 +1,9 @@
+use simplex::elements::{FuzzCase, FuzzMode, TestContext};
+use simplex::fuzz::Mutations;
 use simplex::fuzz::proptest::prelude::Just;
 use simplex::fuzz::proptest::sample::select;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{FuzzCase, Mutations};
 use simplex::simplicityhl::elements::TxOut;
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{FuzzConfig, accepts_with, rejects_with};
 use crate::utxo::blindable::case::{Blindable, Case, Expected, FunctionToTest, Witness};

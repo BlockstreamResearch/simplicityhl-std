@@ -67,6 +67,10 @@ macro_rules! uint_math_tests {
             fn into_witness(self) -> <$t as $crate::common::uint::TestUint>::Witness {
                 self.witness
             }
+
+            fn program() -> Self::Program {
+                <$t as $crate::common::uint::TestUint>::program()
+            }
         }
 
         impl $crate::uint::math::case::MathCase for Case {

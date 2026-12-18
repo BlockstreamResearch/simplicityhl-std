@@ -71,4 +71,8 @@ impl DispatchCase for Case {
     fn into_witness(self) -> CompareTestWitness {
         self.witness
     }
+
+    fn program() -> CompareTestProgram {
+        CompareTestProgram::new(Self::arguments())
+    }
 }
