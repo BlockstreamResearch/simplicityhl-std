@@ -69,11 +69,9 @@ pub fn run(
     // * `version` field is intentionally can be assigned different (not always 2)
     // * blinded outputs fixed, but they can't be valid doe to randomness
     match version.is_none() && !has_blinded_outputs {
-        true => {
-            context
-                .run_in(&ft, SPENT_INPUT)
-                .unwrap_or_else(|error| panic!("the case failed before the program ran: {error}"))
-        }
+        true => context
+            .run_in(&ft, SPENT_INPUT)
+            .unwrap_or_else(|error| panic!("the case failed before the program ran: {error}")),
         false => {
             let (mut pst, _) = ft
                 .extract_pset()

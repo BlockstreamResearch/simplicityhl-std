@@ -5,8 +5,8 @@
 use secp256k1_zkp::Secp256k1;
 
 use simplex::elements::{
-    AssetId, FinalTransaction, IssuanceDetails, IssuanceInput, PartialInput, PartialOutput, Program,
-    ProgramInput, Script, Sequence, TestContext, Txid, Utxo, Wallet,
+    AssetId, FinalTransaction, IssuanceDetails, IssuanceInput, PartialInput, PartialOutput,
+    Program, ProgramInput, Script, Sequence, TestContext, Txid, Utxo, Wallet,
 };
 use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::bitcoin::PublicKey;

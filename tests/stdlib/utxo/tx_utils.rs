@@ -1,5 +1,6 @@
 use std::str::FromStr;
 
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, Utxo};
 use simplex::simplicityhl::elements::bitcoin::PublicKey;
 use simplex::simplicityhl::elements::bitcoin::hashes::Hash;
 use simplex::simplicityhl::elements::confidential::{
@@ -8,7 +9,6 @@ use simplex::simplicityhl::elements::confidential::{
 use simplex::simplicityhl::elements::{
     AssetId, OutPoint, Script, TxOut, TxOutSecrets, Txid, WPubkeyHash,
 };
-use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, Utxo};
 
 use crate::common::confidential::{Confidential1, blind, decode_point};
 use crate::common::unit::blinded_output;

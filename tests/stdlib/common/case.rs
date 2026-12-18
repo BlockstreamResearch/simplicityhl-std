@@ -39,6 +39,12 @@ pub trait DispatchCase: Sized + 'static {
     fn check(self, ctx: &TestContext<UnitMode>, expect: Outcome) {
         let tx = self.unit_tx();
 
-        unit::check_in(ctx, Self::program().as_ref(), self.into_witness(), tx, expect);
+        unit::check_in(
+            ctx,
+            Self::program().as_ref(),
+            self.into_witness(),
+            tx,
+            expect,
+        );
     }
 }

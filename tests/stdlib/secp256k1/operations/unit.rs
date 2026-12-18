@@ -241,7 +241,8 @@ fn gej_point_eq_rejects_infinity(ctx: TestContext<UnitMode>) {
 
 #[simplex::unit]
 fn gej_point_eq_rejects_other_point(ctx: TestContext<UnitMode>) {
-    case::gej_point_eq(ge_to_gej(g_times(1)), compress(g_times(2))).rejects(&ctx, Rejection::Assertion);
+    case::gej_point_eq(ge_to_gej(g_times(1)), compress(g_times(2)))
+        .rejects(&ctx, Rejection::Assertion);
 }
 
 #[simplex::unit]
