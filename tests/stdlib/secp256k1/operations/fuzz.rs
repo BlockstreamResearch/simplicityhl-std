@@ -1,10 +1,10 @@
 use secp256k1_zkp::{PublicKey, SECP256K1, SecretKey};
 
+use simplex::elements::{FuzzMode, TestContext};
 use simplex::fuzz::proptest::prelude::{Just, any};
 use simplex::fuzz::proptest::prop_oneof;
 use simplex::fuzz::proptest::sample::select;
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::fuzz::{accepts, rejects};
 use crate::secp256k1::math::{

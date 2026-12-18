@@ -7,7 +7,6 @@ mod asserts;
 mod binary;
 #[cfg(any())]
 mod compare;
-#[cfg(any())]
 mod secp256k1;
 #[cfg(any())]
 mod timelocks;
