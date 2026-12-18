@@ -1,4 +1,4 @@
-use simplex::transaction::FinalTransaction;
+use simplex::elements::FinalTransaction;
 
 use simplicityhl_std::artifacts::tests::utxo::getters::issuance::IssuanceProgram as IssuanceTestProgram;
 use simplicityhl_std::artifacts::tests::utxo::getters::issuance::derived_issuance::{
@@ -137,6 +137,10 @@ impl DispatchCase for Case {
 
     fn arguments() -> IssuanceTestArguments {
         IssuanceTestArguments {}
+    }
+
+    fn program() -> IssuanceTestProgram {
+        IssuanceTestProgram::new(Self::arguments())
     }
 
     fn into_witness(self) -> IssuanceTestWitness {
