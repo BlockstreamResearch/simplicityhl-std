@@ -7,7 +7,6 @@ mod compare;
 mod secp256k1;
 mod timelocks;
 mod u1;
-#[cfg(any())]
 mod u128;
 mod u16;
 mod u2;

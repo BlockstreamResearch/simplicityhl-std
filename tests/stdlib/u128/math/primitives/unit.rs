@@ -1,5 +1,7 @@
+use simplex::elements::{TestContext, UnitMode};
+use simplex::{Outcome, Rejection};
+
 use crate::common::case::DispatchCase;
-use crate::common::core::Expect::PrunedBranch;
 use crate::uint::check::{accepted, check_all, edge_pairs, edges, rejected};
 use crate::uint::num::UintFuzz;
 use crate::uint::wrong::{wrong_flagged, wrong_wide};
@@ -27,81 +29,105 @@ fn non_zero_words() -> impl Iterator<Item = u64> {
 
 // 0. add_128_carry
 
-#[test]
-fn add_128_carry_matches_reference() {
-    accepted(pairs().map(|(a, b)| case::add_128_carry_reference(a, b)));
+#[simplex::unit]
+fn add_128_carry_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().map(|(a, b)| case::add_128_carry_reference(a, b)),
+    );
 }
 
-#[test]
-fn add_128_carry_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        wrong_flagged(add_reference(NO_CARRY, a, b)).map(|wrong| case::add_128_carry(a, b, wrong))
-    }));
+#[simplex::unit]
+fn add_128_carry_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            wrong_flagged(add_reference(NO_CARRY, a, b))
+                .map(|wrong| case::add_128_carry(a, b, wrong))
+        }),
+    );
 }
 
 // 1. add_128_64_carry
 
-#[test]
-fn add_128_64_carry_matches_reference() {
-    accepted(values().into_iter().flat_map(|a| {
-        words()
-            .into_iter()
-            .map(move |b| case::add_128_64_carry_reference(a, b))
-    }));
+#[simplex::unit]
+fn add_128_64_carry_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words()
+                .into_iter()
+                .map(move |b| case::add_128_64_carry_reference(a, b))
+        }),
+    );
 }
 
-#[test]
-fn add_128_64_carry_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        words().into_iter().flat_map(move |b| {
-            wrong_flagged(add_reference(NO_CARRY, a, u128::from(b)))
-                .map(|wrong| case::add_128_64_carry(a, b, wrong))
-        })
-    }));
+#[simplex::unit]
+fn add_128_64_carry_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words().into_iter().flat_map(move |b| {
+                wrong_flagged(add_reference(NO_CARRY, a, u128::from(b)))
+                    .map(|wrong| case::add_128_64_carry(a, b, wrong))
+            })
+        }),
+    );
 }
 
 // 2. full_add_128
 
-#[test]
-fn full_add_128_matches_reference() {
+#[simplex::unit]
+fn full_add_128_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         pairs().flat_map(|(a, b)| {
             [false, true].map(|carry| case::full_add_128_reference(carry, a, b))
         }),
     );
 }
 
-#[test]
-fn full_add_128_carry_alone_overflows() {
-    case::full_add_128(CARRY, u128::MAX, 0, (CARRY, 0)).accepts();
+#[simplex::unit]
+fn full_add_128_carry_alone_overflows(ctx: TestContext<UnitMode>) {
+    case::full_add_128(CARRY, u128::MAX, 0, (CARRY, 0)).accepts(&ctx);
 }
 
-#[test]
-fn full_add_128_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        [false, true].into_iter().flat_map(move |carry| {
-            wrong_flagged(add_reference(carry, a, b))
-                .map(|wrong| case::full_add_128(carry, a, b, wrong))
-        })
-    }));
+#[simplex::unit]
+fn full_add_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            [false, true].into_iter().flat_map(move |carry| {
+                wrong_flagged(add_reference(carry, a, b))
+                    .map(|wrong| case::full_add_128(carry, a, b, wrong))
+            })
+        }),
+    );
 }
 
 /// The input carry must count: the result without it is wrong by one.
-#[test]
-fn full_add_128_rejects_ignored_carry() {
-    rejected(pairs().map(|(a, b)| case::full_add_128(CARRY, a, b, add_reference(NO_CARRY, a, b))));
+#[simplex::unit]
+fn full_add_128_rejects_ignored_carry(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().map(|(a, b)| case::full_add_128(CARRY, a, b, add_reference(NO_CARRY, a, b))),
+    );
 }
 
 // 3. sub_128_borrow
-#[test]
-fn sub_128_borrow_matches_reference() {
-    accepted(pairs().map(|(a, b)| case::sub_128_borrow_reference(a, b)));
+
+#[simplex::unit]
+fn sub_128_borrow_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().map(|(a, b)| case::sub_128_borrow_reference(a, b)),
+    );
 }
 
-#[test]
-fn sub_128_borrow_word_boundaries() {
+#[simplex::unit]
+fn sub_128_borrow_word_boundaries(ctx: TestContext<UnitMode>) {
     // Equal low words: no borrow from the low word into the high one.
-    case::sub_128_borrow(join(7, 9), join(3, 9), (NO_BORROW, join(4, 0))).accepts();
+    case::sub_128_borrow(join(7, 9), join(3, 9), (NO_BORROW, join(4, 0))).accepts(&ctx);
 
     // Low words that differ by a whole word.
     case::sub_128_borrow(
@@ -109,133 +135,168 @@ fn sub_128_borrow_word_boundaries() {
         join(7, 0),
         (BORROW, join(u64::MAX - 3, u64::MAX)),
     )
-    .accepts();
+    .accepts(&ctx);
 
-    case::sub_128_borrow(u128::MAX, 0, (NO_BORROW, u128::MAX)).accepts();
+    case::sub_128_borrow(u128::MAX, 0, (NO_BORROW, u128::MAX)).accepts(&ctx);
 }
 
-#[test]
-fn sub_128_borrow_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        wrong_flagged(sub_reference(NO_BORROW, a, b)).map(|wrong| case::sub_128_borrow(a, b, wrong))
-    }));
+#[simplex::unit]
+fn sub_128_borrow_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            wrong_flagged(sub_reference(NO_BORROW, a, b))
+                .map(|wrong| case::sub_128_borrow(a, b, wrong))
+        }),
+    );
 }
 
 // 4. full_sub_128
 
-#[test]
-fn full_sub_128_matches_reference() {
+#[simplex::unit]
+fn full_sub_128_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         pairs().flat_map(|(a, b)| {
             [false, true].map(|borrow| case::full_sub_128_reference(borrow, a, b))
         }),
     );
 }
 
-#[test]
-fn full_sub_128_borrow_alone_underflows() {
-    case::full_sub_128(BORROW, 5, 5, (BORROW, u128::MAX)).accepts();
+#[simplex::unit]
+fn full_sub_128_borrow_alone_underflows(ctx: TestContext<UnitMode>) {
+    case::full_sub_128(BORROW, 5, 5, (BORROW, u128::MAX)).accepts(&ctx);
 }
 
-#[test]
-fn full_sub_128_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        [false, true].into_iter().flat_map(move |borrow| {
-            wrong_flagged(sub_reference(borrow, a, b))
-                .map(|wrong| case::full_sub_128(borrow, a, b, wrong))
-        })
-    }));
-}
-
-#[test]
-fn full_sub_128_rejects_ignored_borrow() {
+#[simplex::unit]
+fn full_sub_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
     rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            [false, true].into_iter().flat_map(move |borrow| {
+                wrong_flagged(sub_reference(borrow, a, b))
+                    .map(|wrong| case::full_sub_128(borrow, a, b, wrong))
+            })
+        }),
+    );
+}
+
+#[simplex::unit]
+fn full_sub_128_rejects_ignored_borrow(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
         pairs().map(|(a, b)| case::full_sub_128(BORROW, a, b, sub_reference(NO_BORROW, a, b))),
     );
 }
 
 // 5. mul_128_wide
 
-#[test]
-fn mul_128_wide_matches_reference() {
-    accepted(pairs().map(|(a, b)| case::mul_128_wide_reference(a, b)));
+#[simplex::unit]
+fn mul_128_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        pairs().map(|(a, b)| case::mul_128_wide_reference(a, b)),
+    );
 }
 
-#[test]
-fn mul_128_wide_rejects_wrong_result() {
-    rejected(pairs().flat_map(|(a, b)| {
-        wrong_wide(a.mul_wide(b), u128::BITS).map(|wrong| case::mul_128_wide(a, b, wrong))
-    }));
+#[simplex::unit]
+fn mul_128_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        pairs().flat_map(|(a, b)| {
+            wrong_wide(a.mul_wide(b), u128::BITS).map(|wrong| case::mul_128_wide(a, b, wrong))
+        }),
+    );
 }
 
 // 6. mul_128_64_wide
 
-#[test]
-fn mul_128_64_wide_matches_reference() {
-    accepted(values().into_iter().flat_map(|a| {
-        words()
-            .into_iter()
-            .map(move |b| case::mul_128_64_wide_reference(a, b))
-    }));
+#[simplex::unit]
+fn mul_128_64_wide_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words()
+                .into_iter()
+                .map(move |b| case::mul_128_64_wide_reference(a, b))
+        }),
+    );
 }
 
-#[test]
-fn mul_128_64_wide_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        words().into_iter().flat_map(move |b| {
-            wrong_wide(a.mul_wide(u128::from(b)), u128::BITS)
-                .map(|wrong| case::mul_128_64_wide(a, b, wrong))
-        })
-    }));
+#[simplex::unit]
+fn mul_128_64_wide_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words().into_iter().flat_map(move |b| {
+                wrong_wide(a.mul_wide(u128::from(b)), u128::BITS)
+                    .map(|wrong| case::mul_128_64_wide(a, b, wrong))
+            })
+        }),
+    );
 }
 
 // 7. calculate_normalizer_base_64
 
-#[test]
-fn calculate_normalizer_base_64_low_word() {
+#[simplex::unit]
+fn calculate_normalizer_base_64_low_word(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         non_zero_words()
             .map(|b| case::calculate_normalizer_base_64_reference(u128::from(b), false)),
     );
 }
 
-#[test]
-fn calculate_normalizer_base_64_high_word() {
-    accepted(non_zero_words().flat_map(|high| {
-        [0, u64::MAX].map(|low| case::calculate_normalizer_base_64_reference(join(high, low), true))
-    }));
+#[simplex::unit]
+fn calculate_normalizer_base_64_high_word(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        non_zero_words().flat_map(|high| {
+            [0, u64::MAX]
+                .map(|low| case::calculate_normalizer_base_64_reference(join(high, low), true))
+        }),
+    );
 }
 
-#[test]
-fn calculate_normalizer_base_64_rejects_high_word_with_low_selector() {
-    rejected(non_zero_words().flat_map(|high| {
-        [0, 1, u64::MAX]
-            .map(|low| case::calculate_normalizer_base_64_unguarded(join(high, low), false))
-    }));
+#[simplex::unit]
+fn calculate_normalizer_base_64_rejects_high_word_with_low_selector(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        non_zero_words().flat_map(|high| {
+            [0, 1, u64::MAX]
+                .map(|low| case::calculate_normalizer_base_64_unguarded(join(high, low), false))
+        }),
+    );
 }
 
-#[test]
-fn calculate_normalizer_base_64_rejects_zero_word() {
+#[simplex::unit]
+fn calculate_normalizer_base_64_rejects_zero_word(ctx: TestContext<UnitMode>) {
     let zero_high_words = words()
         .into_iter()
         .map(|low| case::calculate_normalizer_base_64_unguarded(u128::from(low), true));
 
-    rejected(zero_high_words.chain([case::calculate_normalizer_base_64_unguarded(0, false)]));
+    rejected(
+        &ctx,
+        zero_high_words.chain([case::calculate_normalizer_base_64_unguarded(0, false)]),
+    );
 }
 
-#[test]
-fn calculate_normalizer_base_64_rejects_wrong_result() {
-    rejected(non_zero_words().flat_map(|word| {
-        let low = u128::from(word);
-        let high = join(word, 0);
-        let norm_low = case::normalizer_reference(low, false).unwrap();
-        let norm_high = case::normalizer_reference(high, true).unwrap();
+#[simplex::unit]
+fn calculate_normalizer_base_64_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        non_zero_words().flat_map(|word| {
+            let low = u128::from(word);
+            let high = join(word, 0);
+            let norm_low = case::normalizer_reference(low, false).unwrap();
+            let norm_high = case::normalizer_reference(high, true).unwrap();
 
-        [
-            case::calculate_normalizer_base_64(low, false, norm_low ^ 1),
-            case::calculate_normalizer_base_64(high, true, norm_high ^ 1),
-        ]
-    }));
+            [
+                case::calculate_normalizer_base_64(low, false, norm_low ^ 1),
+                case::calculate_normalizer_base_64(high, true, norm_high ^ 1),
+            ]
+        }),
+    );
 }
 
 // 8. estimate_quotient_digit_base_64
@@ -260,8 +321,8 @@ fn digit_inputs() -> impl Iterator<Item = ((u64, u64, u64), (u64, u64))> {
     })
 }
 
-#[test]
-fn estimate_quotient_digit_base_64_matches_reference() {
+#[simplex::unit]
+fn estimate_quotient_digit_base_64_matches_reference(ctx: TestContext<UnitMode>) {
     let inputs: Vec<_> = digit_inputs().collect();
 
     let remainder_overflows = |&((u2, u1, _), (v1, _)): &((u64, u64, u64), (u64, u64))| {
@@ -282,50 +343,60 @@ fn estimate_quotient_digit_base_64_matches_reference() {
     );
 
     accepted(
+        &ctx,
         inputs
             .into_iter()
             .map(|(u, v)| case::estimate_quotient_digit_base_64_reference(u, v)),
     );
 }
 
-#[test]
-fn estimate_quotient_digit_base_64_rejects_wrong_digit() {
-    rejected(digit_inputs().flat_map(|(u, v)| {
-        let digit = case::quotient_digit_reference(u, v);
+#[simplex::unit]
+fn estimate_quotient_digit_base_64_rejects_wrong_digit(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        digit_inputs().flat_map(|(u, v)| {
+            let digit = case::quotient_digit_reference(u, v);
 
-        [digit ^ 1, digit ^ (1 << 63)]
-            .map(|wrong| case::estimate_quotient_digit_base_64(u, v, wrong))
-    }));
+            [digit ^ 1, digit ^ (1 << 63)]
+                .map(|wrong| case::estimate_quotient_digit_base_64(u, v, wrong))
+        }),
+    );
 }
 
 // 9. div_mod_128_64
 
-#[test]
-fn div_mod_128_64_matches_reference() {
-    accepted(values().into_iter().flat_map(|a| {
-        non_zero_words()
-            .chain([2, 3])
-            .map(move |b| case::div_mod_128_64_reference(a, b))
-    }));
+#[simplex::unit]
+fn div_mod_128_64_matches_reference(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            non_zero_words()
+                .chain([2, 3])
+                .map(move |b| case::div_mod_128_64_reference(a, b))
+        }),
+    );
 }
 
-#[test]
-fn div_mod_128_64_rejects_div_by_zero() {
-    rejected(values().into_iter().map(case::div_mod_128_64_by_zero));
+#[simplex::unit]
+fn div_mod_128_64_rejects_div_by_zero(ctx: TestContext<UnitMode>) {
+    rejected(&ctx, values().into_iter().map(case::div_mod_128_64_by_zero));
 }
 
-#[test]
-fn div_mod_128_64_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        non_zero_words().flat_map(move |b| {
-            let (quotient, remainder) = (a / u128::from(b), (a % u128::from(b)) as u64);
+#[simplex::unit]
+fn div_mod_128_64_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            non_zero_words().flat_map(move |b| {
+                let (quotient, remainder) = (a / u128::from(b), (a % u128::from(b)) as u64);
 
-            [
-                case::div_mod_128_64(a, b, (quotient ^ 1, remainder)),
-                case::div_mod_128_64(a, b, (quotient, remainder ^ 1)),
-            ]
-        })
-    }));
+                [
+                    case::div_mod_128_64(a, b, (quotient ^ 1, remainder)),
+                    case::div_mod_128_64(a, b, (quotient, remainder ^ 1)),
+                ]
+            })
+        }),
+    );
 }
 
 // 10. div_mod_128
@@ -354,9 +425,10 @@ const DIV_MOD_BRANCHES: [(u128, u128); 16] = [
     (u128::MAX, (3 << 64) | 5),
 ];
 
-#[test]
-fn div_mod_128_matches_reference() {
+#[simplex::unit]
+fn div_mod_128_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         pairs()
             .filter(|&(_, b)| b != 0)
             .chain(DIV_MOD_BRANCHES)
@@ -364,24 +436,27 @@ fn div_mod_128_matches_reference() {
     );
 }
 
-#[test]
-fn div_mod_128_rejects_div_by_zero() {
-    rejected(values().into_iter().map(case::div_mod_128_by_zero));
+#[simplex::unit]
+fn div_mod_128_rejects_div_by_zero(ctx: TestContext<UnitMode>) {
+    rejected(&ctx, values().into_iter().map(case::div_mod_128_by_zero));
 }
 
-#[test]
-fn div_mod_128_rejects_wrong_result() {
-    rejected(DIV_MOD_BRANCHES.into_iter().flat_map(|(a, b)| {
-        [
-            case::div_mod_128(a, b, ((a / b) ^ 1, a % b)),
-            case::div_mod_128(a, b, (a / b, (a % b) ^ 1)),
-        ]
-    }));
+#[simplex::unit]
+fn div_mod_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        DIV_MOD_BRANCHES.into_iter().flat_map(|(a, b)| {
+            [
+                case::div_mod_128(a, b, ((a / b) ^ 1, a % b)),
+                case::div_mod_128(a, b, (a / b, (a % b) ^ 1)),
+            ]
+        }),
+    );
 }
 
 // Every arm `unwrap`s `expected`.
-#[test]
-fn rejects_missing_expected() {
+#[simplex::unit]
+fn rejects_missing_expected(ctx: TestContext<UnitMode>) {
     let cases = [
         case::add_128_carry_reference(1, 2),
         case::add_128_64_carry_reference(1, 2),
@@ -396,5 +471,13 @@ fn rejects_missing_expected() {
         case::div_mod_128_reference(7, 2),
     ];
 
-    check_all(cases.map(|case| (case.without_expected(), PrunedBranch)));
+    check_all(
+        &ctx,
+        cases.map(|case| {
+            (
+                case.without_expected(),
+                Outcome::Rejected(Rejection::Unwrap),
+            )
+        }),
+    );
 }
