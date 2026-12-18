@@ -61,6 +61,10 @@ impl DispatchCase for Case {
         DivArguments {}
     }
 
+    fn program() -> DivProgram {
+        DivProgram::new(Self::arguments())
+    }
+
     fn into_witness(self) -> DivWitness {
         self.witness
     }

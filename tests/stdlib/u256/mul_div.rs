@@ -3,9 +3,9 @@ crate::mul_div_tests!(u256 as crate::common::u256_wrapper::U256Wrapper);
 mod branches {
     use primitive_types::U256;
 
+    use simplex::elements::{FuzzMode, TestContext, UnitMode};
     use simplex::fuzz::proptest::prelude::Just;
     use simplex::fuzz::proptest::strategy::{BoxedStrategy, Strategy};
-    use simplex::{FuzzMode, TestContext};
 
     use crate::common::case::DispatchCase;
     use crate::common::fuzz::accepts;
@@ -65,41 +65,41 @@ mod branches {
     mod unit {
         use super::*;
 
-        #[test]
-        fn denominator_is_u128() {
-            case((U256::MAX, U256::from(u128::MAX - 1), U256::from(u128::MAX))).accepts();
-            case((U256::MAX, U256::one(), U256::from(u128::MAX))).accepts();
+        #[simplex::unit]
+        fn denominator_is_u128(ctx: TestContext<UnitMode>) {
+            case((U256::MAX, U256::from(u128::MAX - 1), U256::from(u128::MAX))).accepts(&ctx);
+            case((U256::MAX, U256::one(), U256::from(u128::MAX))).accepts(&ctx);
         }
 
-        #[test]
-        fn remainder_is_zero() {
+        #[simplex::unit]
+        fn remainder_is_zero(ctx: TestContext<UnitMode>) {
             let a = (POW_128 << 1) + 5;
 
-            case((a, U256::MAX - 7, a)).accepts();
+            case((a, U256::MAX - 7, a)).accepts(&ctx);
         }
 
-        #[test]
-        fn min_denominator_high_half() {
-            case((POW_129, POW_129, POW_128 + 1)).accepts();
-            case((POW_129, POW_129 - 1, POW_129 - 1)).accepts();
+        #[simplex::unit]
+        fn min_denominator_high_half(ctx: TestContext<UnitMode>) {
+            case((POW_129, POW_129, POW_128 + 1)).accepts(&ctx);
+            case((POW_129, POW_129 - 1, POW_129 - 1)).accepts(&ctx);
         }
 
-        #[test]
-        fn divisor_just_above_product() {
+        #[simplex::unit]
+        fn divisor_just_above_product(ctx: TestContext<UnitMode>) {
             let (a, b) = (U256::MAX, U256::MAX - POW_128);
 
-            case((a, b, product_high(a, b) + 1)).accepts();
+            case((a, b, product_high(a, b) + 1)).accepts(&ctx);
         }
 
-        #[test]
-        fn normalized_divisor() {
-            case((POW_255, U256::MAX - 1, POW_255 | U256::one())).accepts();
+        #[simplex::unit]
+        fn normalized_divisor(ctx: TestContext<UnitMode>) {
+            case((POW_255, U256::MAX - 1, POW_255 | U256::one())).accepts(&ctx);
         }
 
-        #[test]
-        fn divisor_add_back() {
-            case(add_back(U256::MAX, 1)).accepts();
-            case(add_back(POW_255, u64::MAX)).accepts();
+        #[simplex::unit]
+        fn divisor_add_back(ctx: TestContext<UnitMode>) {
+            case(add_back(U256::MAX, 1)).accepts(&ctx);
+            case(add_back(POW_255, u64::MAX)).accepts(&ctx);
         }
     }
 

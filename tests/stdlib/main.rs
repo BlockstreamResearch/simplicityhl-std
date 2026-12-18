@@ -1,6 +1,5 @@
 mod common;
 
-// Modules marked `#[cfg(any())]` are off until they move to the simplex 0.4.0 test API.
 mod asserts;
 mod binary;
 mod compare;
@@ -10,7 +9,6 @@ mod u1;
 mod u128;
 mod u16;
 mod u2;
-#[cfg(any())]
 mod u256;
 mod u32;
 mod u4;

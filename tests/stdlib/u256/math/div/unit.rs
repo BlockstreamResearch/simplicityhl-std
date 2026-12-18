@@ -1,6 +1,8 @@
 use primitive_types::U256;
 
-use crate::common::core::Expect::PrunedBranch;
+use simplex::elements::{TestContext, UnitMode};
+use simplex::{Outcome, Rejection};
+
 use crate::u256::support::{POW_128, POW_255, halves, join, pairs, values, words};
 use crate::uint::check::{accepted, check_all, rejected};
 
@@ -25,32 +27,40 @@ fn wide_u128() -> impl Iterator<Item = u128> {
 // 0. calculate_normalizer_base_128
 
 /// High halves below `2^127`, which are scaled up, and normalized ones, which give `1`.
-#[test]
-fn calculate_normalizer_base_128_matches_reference() {
+#[simplex::unit]
+fn calculate_normalizer_base_128_matches_reference(ctx: TestContext<UnitMode>) {
     let highs = [1, 2, 3, NORMALIZED - 1, NORMALIZED, u128::MAX];
 
-    accepted(highs.into_iter().flat_map(|high| {
-        [0, u128::MAX].map(|low| case::calculate_normalizer_base_128_reference(join(high, low)))
-    }));
+    accepted(
+        &ctx,
+        highs.into_iter().flat_map(|high| {
+            [0, u128::MAX].map(|low| case::calculate_normalizer_base_128_reference(join(high, low)))
+        }),
+    );
 }
 
-#[test]
-fn calculate_normalizer_base_128_normalized_is_1() {
-    accepted([POW_255, U256::MAX].map(|b| case::calculate_normalizer_base_128(b, 1)));
+#[simplex::unit]
+fn calculate_normalizer_base_128_normalized_is_1(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        [POW_255, U256::MAX].map(|b| case::calculate_normalizer_base_128(b, 1)),
+    );
 }
 
-#[test]
-fn calculate_normalizer_base_128_rejects_zero_high_half() {
+#[simplex::unit]
+fn calculate_normalizer_base_128_rejects_zero_high_half(ctx: TestContext<UnitMode>) {
     rejected(
+        &ctx,
         halves()
             .into_iter()
             .map(|low| case::calculate_normalizer_base_128_unguarded(U256::from(low))),
     );
 }
 
-#[test]
-fn calculate_normalizer_base_128_rejects_wrong_result() {
+#[simplex::unit]
+fn calculate_normalizer_base_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
     rejected(
+        &ctx,
         [1, 3, NORMALIZED - 1, u128::MAX]
             .into_iter()
             .flat_map(|high| {
@@ -65,106 +75,127 @@ fn calculate_normalizer_base_128_rejects_wrong_result() {
 
 // 1. div_mod_256_64
 
-#[test]
-fn div_mod_256_64_matches_reference() {
+#[simplex::unit]
+fn div_mod_256_64_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         values()
             .into_iter()
             .flat_map(|a| non_zero_u64().map(move |b| case::div_mod_256_64_reference(a, b))),
     );
 }
 
-#[test]
-fn div_mod_256_64_rejects_div_by_zero() {
-    rejected(values().into_iter().map(case::div_mod_256_64_by_zero));
+#[simplex::unit]
+fn div_mod_256_64_rejects_div_by_zero(ctx: TestContext<UnitMode>) {
+    rejected(&ctx, values().into_iter().map(case::div_mod_256_64_by_zero));
 }
 
-#[test]
-fn div_mod_256_64_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        non_zero_u64().flat_map(move |b| {
-            let (quotient, remainder) = a.div_mod(U256::from(b));
-            let remainder = remainder.low_u64();
+#[simplex::unit]
+fn div_mod_256_64_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            non_zero_u64().flat_map(move |b| {
+                let (quotient, remainder) = a.div_mod(U256::from(b));
+                let remainder = remainder.low_u64();
 
-            [
-                case::div_mod_256_64(a, b, (quotient ^ U256::one(), remainder)),
-                case::div_mod_256_64(a, b, (quotient ^ POW_255, remainder)),
-                case::div_mod_256_64(a, b, (quotient, remainder ^ 1)),
-            ]
-        })
-    }));
+                [
+                    case::div_mod_256_64(a, b, (quotient ^ U256::one(), remainder)),
+                    case::div_mod_256_64(a, b, (quotient ^ POW_255, remainder)),
+                    case::div_mod_256_64(a, b, (quotient, remainder ^ 1)),
+                ]
+            })
+        }),
+    );
 }
 
 // 2. algorithm_d_256_128
 
-#[test]
-fn algorithm_d_256_128_matches_reference() {
+#[simplex::unit]
+fn algorithm_d_256_128_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         values()
             .into_iter()
             .flat_map(|a| wide_u128().map(move |b| case::algorithm_d_256_128_reference(a, b))),
     );
 }
 
-#[test]
-fn algorithm_d_256_128_a_equal_b() {
-    accepted(wide_u128().map(|b| case::algorithm_d_256_128(U256::from(b), b, (U256::one(), 0))));
+#[simplex::unit]
+fn algorithm_d_256_128_a_equal_b(ctx: TestContext<UnitMode>) {
+    accepted(
+        &ctx,
+        wide_u128().map(|b| case::algorithm_d_256_128(U256::from(b), b, (U256::one(), 0))),
+    );
 }
 
 /// The divisor must not fit in a word, a zero one included.
-#[test]
-fn algorithm_d_256_128_rejects_narrow_divisor() {
-    rejected(values().into_iter().flat_map(|a| {
-        words()
-            .into_iter()
-            .map(move |b| case::algorithm_d_256_128_unguarded(a, u128::from(b)))
-    }));
+#[simplex::unit]
+fn algorithm_d_256_128_rejects_narrow_divisor(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            words()
+                .into_iter()
+                .map(move |b| case::algorithm_d_256_128_unguarded(a, u128::from(b)))
+        }),
+    );
 }
 
-#[test]
-fn algorithm_d_256_128_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        wide_u128().flat_map(move |b| {
-            let (quotient, remainder) = div_mod_u128(a, b);
+#[simplex::unit]
+fn algorithm_d_256_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            wide_u128().flat_map(move |b| {
+                let (quotient, remainder) = div_mod_u128(a, b);
 
-            [
-                case::algorithm_d_256_128(a, b, (quotient ^ U256::one(), remainder)),
-                case::algorithm_d_256_128(a, b, (quotient, remainder ^ 1)),
-                case::algorithm_d_256_128(a, b, (quotient, remainder ^ (1 << 127))),
-            ]
-        })
-    }));
+                [
+                    case::algorithm_d_256_128(a, b, (quotient ^ U256::one(), remainder)),
+                    case::algorithm_d_256_128(a, b, (quotient, remainder ^ 1)),
+                    case::algorithm_d_256_128(a, b, (quotient, remainder ^ (1 << 127))),
+                ]
+            })
+        }),
+    );
 }
 
 // 3. div_mod_256_128
 
 /// Both branches: a divisor that fits in a word goes to `div_mod_256_64`.
-#[test]
-fn div_mod_256_128_matches_reference() {
+#[simplex::unit]
+fn div_mod_256_128_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         values()
             .into_iter()
             .flat_map(|a| non_zero_u128().map(move |b| case::div_mod_256_128_reference(a, b))),
     );
 }
 
-#[test]
-fn div_mod_256_128_rejects_div_by_zero() {
-    rejected(values().into_iter().map(case::div_mod_256_128_by_zero));
+#[simplex::unit]
+fn div_mod_256_128_rejects_div_by_zero(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().map(case::div_mod_256_128_by_zero),
+    );
 }
 
-#[test]
-fn div_mod_256_128_rejects_wrong_result() {
-    rejected(values().into_iter().flat_map(|a| {
-        [3, u128::MAX].into_iter().flat_map(move |b| {
-            let (quotient, remainder) = div_mod_u128(a, b);
+#[simplex::unit]
+fn div_mod_256_128_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        values().into_iter().flat_map(|a| {
+            [3, u128::MAX].into_iter().flat_map(move |b| {
+                let (quotient, remainder) = div_mod_u128(a, b);
 
-            [
-                case::div_mod_256_128(a, b, (quotient ^ U256::one(), remainder)),
-                case::div_mod_256_128(a, b, (quotient, remainder ^ 1)),
-            ]
-        })
-    }));
+                [
+                    case::div_mod_256_128(a, b, (quotient ^ U256::one(), remainder)),
+                    case::div_mod_256_128(a, b, (quotient, remainder ^ 1)),
+                ]
+            })
+        }),
+    );
 }
 
 // 4. div_mod_256
@@ -199,9 +230,10 @@ fn div_mod_branches() -> [(U256, U256); 15] {
     ]
 }
 
-#[test]
-fn div_mod_256_matches_reference() {
+#[simplex::unit]
+fn div_mod_256_matches_reference(ctx: TestContext<UnitMode>) {
     accepted(
+        &ctx,
         pairs()
             .filter(|&(_, b)| !b.is_zero())
             .chain(div_mod_branches())
@@ -209,26 +241,29 @@ fn div_mod_256_matches_reference() {
     );
 }
 
-#[test]
-fn div_mod_256_rejects_div_by_zero() {
-    rejected(values().into_iter().map(case::div_mod_256_by_zero));
+#[simplex::unit]
+fn div_mod_256_rejects_div_by_zero(ctx: TestContext<UnitMode>) {
+    rejected(&ctx, values().into_iter().map(case::div_mod_256_by_zero));
 }
 
-#[test]
-fn div_mod_256_rejects_wrong_result() {
-    rejected(div_mod_branches().into_iter().flat_map(|(a, b)| {
-        let (quotient, remainder) = a.div_mod(b);
+#[simplex::unit]
+fn div_mod_256_rejects_wrong_result(ctx: TestContext<UnitMode>) {
+    rejected(
+        &ctx,
+        div_mod_branches().into_iter().flat_map(|(a, b)| {
+            let (quotient, remainder) = a.div_mod(b);
 
-        [
-            case::div_mod_256(a, b, (quotient ^ U256::one(), remainder)),
-            case::div_mod_256(a, b, (quotient, remainder ^ U256::one())),
-        ]
-    }));
+            [
+                case::div_mod_256(a, b, (quotient ^ U256::one(), remainder)),
+                case::div_mod_256(a, b, (quotient, remainder ^ U256::one())),
+            ]
+        }),
+    );
 }
 
 // Every arm `unwrap`s `expected`.
-#[test]
-fn rejects_missing_expected() {
+#[simplex::unit]
+fn rejects_missing_expected(ctx: TestContext<UnitMode>) {
     let seven = U256::from(7);
 
     let cases = [
@@ -239,5 +274,13 @@ fn rejects_missing_expected() {
         case::div_mod_256_reference(seven, U256::from(2)),
     ];
 
-    check_all(cases.map(|case| (case.without_expected(), PrunedBranch)));
+    check_all(
+        &ctx,
+        cases.map(|case| {
+            (
+                case.without_expected(),
+                Outcome::Rejected(Rejection::Unwrap),
+            )
+        }),
+    );
 }
