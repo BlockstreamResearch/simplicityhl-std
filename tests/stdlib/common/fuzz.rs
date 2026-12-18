@@ -1,11 +1,10 @@
 use std::fmt::Debug;
 
+use simplex::elements::{FinalTransaction, FuzzCase, FuzzMode, Scenario, TestContext};
 use simplex::fuzz::proptest::strategy::Strategy;
-use simplex::fuzz::{Expect, FuzzCase, FuzzProgramValues, Mutations, Scenario};
+use simplex::fuzz::{Expect, FuzzProgramValues, Mutations};
 use simplex::program::ProgramSchema;
 use simplex::simplicityhl::Arguments;
-use simplex::transaction::FinalTransaction;
-use simplex::{FuzzMode, TestContext};
 
 use crate::common::case::DispatchCase;
 use crate::common::unit::SPENT_INPUT;

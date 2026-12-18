@@ -4,16 +4,13 @@
 
 use secp256k1_zkp::Secp256k1;
 
-use simplex::program::Program;
-use simplex::signer::Signer;
+use simplex::elements::{
+    AssetId, FinalTransaction, IssuanceDetails, IssuanceInput, PartialInput, PartialOutput, Program,
+    ProgramInput, Script, Sequence, TestContext, Txid, Utxo, Wallet,
+};
 use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::bitcoin::PublicKey;
-use simplex::simplicityhl::elements::{AssetId, Script, Sequence, Txid};
-use simplex::transaction::partial_input::IssuanceInput;
-use simplex::transaction::{
-    FinalTransaction, IssuanceDetails, NativeSignature, PartialInput, PartialOutput, ProgramInput,
-    UTXO,
-};
+use simplex::transaction::NativeSignature;
 
 use simplicityhl_std::artifacts::tests::mock::derived_mock::MockWitness;
 
@@ -74,20 +71,20 @@ pub enum IssuanceSetup {
 
 /// Send sats to the program's script so it has a UTXO to spend.
 pub fn fund(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: &impl AsRef<Program>,
     amount_to_send: u64,
 ) -> anyhow::Result<Script> {
     let script = program.as_ref().get_script_pubkey(context.get_network());
 
-    send_explicit(context.get_default_signer(), &script, amount_to_send)?;
+    send_explicit(context.get_default_wallet(), &script, amount_to_send)?;
 
     Ok(script)
 }
 
 /// Send sats to the specified script so it has a UTXO to spend.
-pub fn send_explicit(signer: &Signer, to: &Script, amount_to_send: u64) -> anyhow::Result<Txid> {
-    let receipt = signer.send(to.clone(), amount_to_send)?;
+pub fn send_explicit(wallet: &Wallet, to: &Script, amount_to_send: u64) -> anyhow::Result<Txid> {
+    let receipt = wallet.send(to.clone(), amount_to_send)?;
 
     receipt.wait()?;
 
@@ -96,7 +93,7 @@ pub fn send_explicit(signer: &Signer, to: &Script, amount_to_send: u64) -> anyho
 
 /// Send sats to the specified script confidentially.
 pub fn send_blinded(
-    signer: &Signer,
+    wallet: &Wallet,
     to: &Script,
     amount_to_send: u64,
     asset: AssetId,
@@ -105,24 +102,24 @@ pub fn send_blinded(
 
     ft.add_output(
         PartialOutput::new(to.clone(), amount_to_send, asset)
-            .with_blinding_key(signer.get_blinding_public_key()),
+            .with_blinding_key(wallet.get_blinding_public_key()),
     );
 
-    let receipt = signer.broadcast(&ft)?;
+    let receipt = wallet.broadcast(&ft)?;
     receipt.wait()?;
     Ok(receipt.txid())
 }
 
 /// Issue a new asset to the specified script.
 pub fn send_issued(
-    context: &simplex::TestContext,
+    context: &TestContext,
     to: &Script,
     params: &IssuanceParams,
 ) -> anyhow::Result<(Txid, IssuanceDetails)> {
-    let signer = context.get_default_signer();
+    let wallet = context.get_default_wallet();
 
-    // The specific UTXO for issuance or the largest signer's utxo
-    let funding = select_funding_utxo(context, signer, params.funding_txid)?;
+    // The specific UTXO for issuance or the largest wallet's utxo
+    let funding = select_funding_utxo(context, wallet, params.funding_txid)?;
 
     let mut ft = FinalTransaction::new();
 
@@ -143,11 +140,11 @@ pub fn send_issued(
     if params.token_amount > 0 {
         ft.add_output(
             PartialOutput::new(to.clone(), params.token_amount, issued.inflation_asset_id)
-                .with_blinding_key(signer.get_blinding_public_key()),
+                .with_blinding_key(wallet.get_blinding_public_key()),
         );
     }
 
-    let receipt = signer.broadcast(&ft)?;
+    let receipt = wallet.broadcast(&ft)?;
     receipt.wait()?;
 
     Ok((receipt.txid(), issued))
@@ -155,7 +152,7 @@ pub fn send_issued(
 
 /// Construct the funded UTXO with `witness`.
 pub fn construct_final_tx<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: &impl AsRef<Program>,
     witness: W,
     txids: Vec<Txid>,
@@ -165,11 +162,11 @@ pub fn construct_final_tx<W>(
 where
     W: Into<WitnessValues> + 'static,
 {
-    let signer = context.get_default_signer();
+    let wallet = context.get_default_wallet();
     let network = context.get_network();
     let policy_asset = network.policy_asset();
 
-    let default_script = signer.get_address().script_pubkey();
+    let default_script = wallet.get_address().script_pubkey();
     let program_script = &program.as_ref().get_script_pubkey(network);
 
     let mut ft = FinalTransaction::new();
@@ -184,12 +181,12 @@ where
     let (mut ft, mut leftover_asset) = add_mirror_output(
         ft,
         &program_utxo,
-        signer.get_blinding_public_key(),
+        wallet.get_blinding_public_key(),
         policy_asset,
     )?;
 
     if txids.len() > 1 {
-        let unblinded_utxos = signer.get_utxos()?;
+        let unblinded_utxos = wallet.get_utxos()?;
         let last = txids.len() - 1;
 
         for txid in &txids[1..last] {
@@ -200,7 +197,7 @@ where
                 Some(NativeSignature::Ecdsa),
             );
 
-            (ft, _) = add_mirror_output(ft, &utxo, signer.get_blinding_public_key(), policy_asset)?;
+            (ft, _) = add_mirror_output(ft, &utxo, wallet.get_blinding_public_key(), policy_asset)?;
         }
 
         let last_utxo = match program_for_test {
@@ -231,7 +228,7 @@ where
         (ft, leftover_asset) = add_mirror_output(
             ft,
             &last_utxo,
-            signer.get_blinding_public_key(),
+            wallet.get_blinding_public_key(),
             policy_asset,
         )?;
     }
@@ -247,10 +244,10 @@ where
 
 /// Fetch the UTXO for script, unblind if confidential.
 fn prepare_utxo(
-    context: &simplex::TestContext,
+    context: &TestContext,
     script: &Script,
     txid: Option<&Txid>,
-) -> anyhow::Result<UTXO> {
+) -> anyhow::Result<Utxo> {
     let utxos = context
         .get_default_provider()
         .fetch_scripthash_utxos(script)?;
@@ -264,17 +261,17 @@ fn prepare_utxo(
     };
 
     match utxo.txout.value.is_confidential() {
-        true => Ok(unblind(context.get_default_signer(), utxo)?),
+        true => Ok(unblind(context.get_default_wallet(), utxo)?),
         false => Ok(utxo),
     }
 }
 
 /// Unblind the utxo.
-fn unblind(signer: &Signer, mut utxo: UTXO) -> anyhow::Result<UTXO> {
+fn unblind(wallet: &Wallet, mut utxo: Utxo) -> anyhow::Result<Utxo> {
     let secp = Secp256k1::new();
     let secrets = utxo
         .txout
-        .unblind(&secp, signer.get_blinding_private_key().inner)?;
+        .unblind(&secp, wallet.get_blinding_private_key().inner)?;
     utxo.secrets = Some(secrets);
     Ok(utxo)
 }
@@ -282,7 +279,7 @@ fn unblind(signer: &Signer, mut utxo: UTXO) -> anyhow::Result<UTXO> {
 /// Add an output mirroring utxo's asset with amount - 1 and the tweaked script.
 fn add_mirror_output(
     mut ft: FinalTransaction,
-    utxo: &UTXO,
+    utxo: &Utxo,
     blinding_key: PublicKey,
     policy_asset: AssetId,
 ) -> anyhow::Result<(FinalTransaction, Option<AssetId>)> {
@@ -309,12 +306,12 @@ fn add_mirror_output(
 }
 
 fn add_issuance_to_ft(
-    context: &simplex::TestContext,
+    context: &TestContext,
     mut ft: FinalTransaction,
     setup_params: IssuanceSetup,
 ) -> anyhow::Result<FinalTransaction> {
-    let signer = context.get_default_signer();
-    let signer_script = signer.get_address().script_pubkey();
+    let wallet = context.get_default_wallet();
+    let wallet_script = wallet.get_address().script_pubkey();
 
     match setup_params {
         IssuanceSetup::None => (),
@@ -326,7 +323,7 @@ fn add_issuance_to_ft(
                 ..
             } = issuance_params;
 
-            let funding = select_funding_utxo(context, signer, funding_txid)?;
+            let funding = select_funding_utxo(context, wallet, funding_txid)?;
 
             let issued = ft.add_issuance_input(
                 PartialInput::new(funding),
@@ -336,7 +333,7 @@ fn add_issuance_to_ft(
 
             if issuance_amount > 0 {
                 ft.add_output(PartialOutput::new(
-                    signer_script.clone(),
+                    wallet_script.clone(),
                     issuance_amount,
                     issued.asset_id,
                 ));
@@ -344,7 +341,7 @@ fn add_issuance_to_ft(
 
             if token_amount > 0 {
                 ft.add_output(PartialOutput::new(
-                    signer_script,
+                    wallet_script,
                     token_amount,
                     issued.inflation_asset_id,
                 ));
@@ -352,9 +349,9 @@ fn add_issuance_to_ft(
         }
         IssuanceSetup::Reissue(reissuance_params) => {
             let (_, issuance_details) =
-                send_issued(context, &signer_script, &reissuance_params.initial_issuance)?;
+                send_issued(context, &wallet_script, &reissuance_params.initial_issuance)?;
 
-            let utxos = signer.get_utxos_asset(issuance_details.inflation_asset_id)?;
+            let utxos = wallet.get_utxos_asset(issuance_details.inflation_asset_id)?;
 
             let reissuance_token_utxo = utxos
                 .first()
@@ -362,11 +359,11 @@ fn add_issuance_to_ft(
 
             ft.add_output(
                 PartialOutput::new(
-                    signer_script.clone(),
+                    wallet_script.clone(),
                     reissuance_token_utxo.unblinded_amount(),
                     reissuance_token_utxo.unblinded_asset(),
                 )
-                .with_blinding_key(signer.get_blinding_public_key()),
+                .with_blinding_key(wallet.get_blinding_public_key()),
             );
 
             ft.add_issuance_input(
@@ -379,7 +376,7 @@ fn add_issuance_to_ft(
             );
 
             ft.add_output(PartialOutput::new(
-                signer_script,
+                wallet_script,
                 reissuance_params.reissue_amount,
                 issuance_details.asset_id,
             ));
@@ -390,18 +387,18 @@ fn add_issuance_to_ft(
 }
 
 fn select_funding_utxo(
-    context: &simplex::TestContext,
-    signer: &Signer,
+    context: &TestContext,
+    wallet: &Wallet,
     txid: Option<Txid>,
-) -> anyhow::Result<UTXO> {
+) -> anyhow::Result<Utxo> {
     match txid {
-        Some(txid) => search_utxo_by_txid(&txid, &signer.get_utxos_txid(txid)?),
-        None => find_max_amount_utxo(context, signer),
+        Some(txid) => search_utxo_by_txid(&txid, &wallet.get_utxos_txid(txid)?),
+        None => find_max_amount_utxo(context, wallet),
     }
 }
 
-fn find_max_amount_utxo(context: &simplex::TestContext, signer: &Signer) -> anyhow::Result<UTXO> {
-    signer
+fn find_max_amount_utxo(context: &TestContext, wallet: &Wallet) -> anyhow::Result<Utxo> {
+    wallet
         .get_utxos_asset(context.get_network().policy_asset())?
         .into_iter()
         .map(|utxo| Ok((utxo.amount()?, utxo)))
@@ -409,7 +406,7 @@ fn find_max_amount_utxo(context: &simplex::TestContext, signer: &Signer) -> anyh
         .into_iter()
         .max_by_key(|(amount, _)| *amount)
         .map(|(_, utxo)| utxo)
-        .ok_or_else(|| anyhow::anyhow!("No policy asset UTXO to attach the issuance to"))
+        .ok_or_else(|| anyhow::anyhow!("No policy asset Utxo to attach the issuance to"))
 }
 
 /// Change the lowest bit of the last byte (used for test purposes).
@@ -424,7 +421,7 @@ pub fn tweak_script(script: &Script) -> Script {
 
 /// Spend the funded UTXO with `witness`. Return the broadcast result.
 pub fn spend<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: &impl AsRef<Program>,
     witness: W,
     txids: Vec<Txid>,
@@ -443,7 +440,7 @@ where
         issuance_params,
     )?;
 
-    Ok(context.get_default_signer().broadcast(&ft)?.to_string())
+    Ok(context.get_default_wallet().broadcast(&ft)?.to_string())
 }
 
 /// Assert that the test result is as expected.
@@ -477,7 +474,7 @@ pub fn assert_error_msg(
 
 /// Fund + spend + assert the outcome.
 pub fn run<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: impl AsRef<Program>,
     witness: W,
     expect: Expect,
@@ -500,7 +497,7 @@ where
 
 /// Spend with additional inputs and outputs + assert the outcome.
 pub fn run_with_inputs_outputs<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: impl AsRef<Program>,
     witness: W,
     expect: Expect,
@@ -524,7 +521,7 @@ where
 
 /// Spend with additional issuance input + assert the outcome.
 pub fn run_with_issuance<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: impl AsRef<Program>,
     witness: W,
     expect: Expect,
@@ -547,12 +544,12 @@ where
     assert_error_msg(result, expect)
 }
 
-/// Construct a spend of the funded program UTXO whose input carries `sequence`.
+/// Construct a spend of the funded program Utxo whose input carries `sequence`.
 ///
 /// The sequence is set on the program input only. `FinalTransaction::set_sequence` would
-/// also apply it to the fee inputs the signer adds, which would then be timelocked too.
+/// also apply it to the fee inputs the wallet adds, which would then be timelocked too.
 pub fn construct_final_tx_with_sequence<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: &impl AsRef<Program>,
     witness: W,
     sequence: Sequence,
@@ -560,7 +557,7 @@ pub fn construct_final_tx_with_sequence<W>(
 where
     W: Into<WitnessValues> + 'static,
 {
-    let signer = context.get_default_signer();
+    let wallet = context.get_default_wallet();
     let network = context.get_network();
     let program_script = &program.as_ref().get_script_pubkey(network);
     let program_utxo = prepare_utxo(context, program_script, None)?;
@@ -575,16 +572,16 @@ where
     (ft, _) = add_mirror_output(
         ft,
         &program_utxo,
-        signer.get_blinding_public_key(),
+        wallet.get_blinding_public_key(),
         network.policy_asset(),
     )?;
 
     Ok(ft)
 }
 
-/// Spend the funded program UTXO with `witness` and `sequence`. Return the broadcast result.
+/// Spend the funded program Utxo with `witness` and `sequence`. Return the broadcast result.
 pub fn spend_with_sequence<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: &impl AsRef<Program>,
     witness: W,
     sequence: Sequence,
@@ -594,7 +591,7 @@ where
 {
     let ft = construct_final_tx_with_sequence(context, program, witness, sequence)?;
 
-    Ok(context.get_default_signer().broadcast(&ft)?.to_string())
+    Ok(context.get_default_wallet().broadcast(&ft)?.to_string())
 }
 
 /// Fund + spend with the program input's nSequence set to `sequence` + assert the outcome.
@@ -602,7 +599,7 @@ where
 /// `blocks_to_mine` blocks are mined after the funding transaction confirms and before
 /// the spend, so that a relative timelock in `sequence` can be satisfied on-chain.
 pub fn run_with_sequence<W>(
-    context: &simplex::TestContext,
+    context: &TestContext,
     program: impl AsRef<Program>,
     witness: W,
     sequence: Sequence,

@@ -8,7 +8,7 @@ use std::ops::{Add, Div, Mul, Sub};
 use rand::Rng;
 use rand::distributions::uniform::SampleUniform;
 
-use simplex::program::Program;
+use simplex::elements::{Program, TestContext};
 use simplex::simplicityhl::WitnessValues;
 
 use crate::common::u256_wrapper::U256Wrapper;
@@ -70,7 +70,7 @@ fn op(o: CommonOp) -> u8 {
 }
 
 // add
-pub fn checked_add_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_add_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::HALF_MAX);
     let b = rand::thread_rng().gen_range(T::ZERO..=T::HALF_MAX);
 
@@ -82,7 +82,7 @@ pub fn checked_add_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow
     )
 }
 
-pub fn checked_add_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_add_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let b = rand::thread_rng().gen_range(T::ONE..=T::MAX);
 
     run(
@@ -93,7 +93,7 @@ pub fn checked_add_overflow<T: TestUint>(context: simplex::TestContext) -> anyho
     )
 }
 
-pub fn add_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn add_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::HALF_MAX);
     let b = rand::thread_rng().gen_range(T::ZERO..=T::HALF_MAX);
 
@@ -105,7 +105,7 @@ pub fn add_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result
     )
 }
 
-pub fn add_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn add_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let b = rand::thread_rng().gen_range(T::ONE..=T::MAX);
 
     run(
@@ -117,7 +117,7 @@ pub fn add_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Resul
 }
 
 // sub
-pub fn checked_sub_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_sub_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
     let b = rand::thread_rng().gen_range(T::ZERO..=a);
 
@@ -129,7 +129,7 @@ pub fn checked_sub_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow
     )
 }
 
-pub fn checked_sub_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_sub_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX - T::ONE);
     let b = rand::thread_rng().gen_range(a + T::ONE..=T::MAX);
 
@@ -141,7 +141,7 @@ pub fn checked_sub_overflow<T: TestUint>(context: simplex::TestContext) -> anyho
     )
 }
 
-pub fn sub_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn sub_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
     let b = rand::thread_rng().gen_range(T::ZERO..=a);
 
@@ -153,7 +153,7 @@ pub fn sub_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result
     )
 }
 
-pub fn sub_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn sub_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX - T::ONE);
     let b = rand::thread_rng().gen_range(a + T::ONE..=T::MAX);
 
@@ -166,7 +166,7 @@ pub fn sub_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Resul
 }
 
 // mul
-pub fn checked_mul_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_mul_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MUL_BOUND);
     let b = rand::thread_rng().gen_range(T::ZERO..T::MUL_BOUND);
 
@@ -178,7 +178,7 @@ pub fn checked_mul_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow
     )
 }
 
-pub fn checked_mul_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_mul_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let two = T::ONE + T::ONE;
     let b = rand::thread_rng().gen_range(two..=T::MAX);
 
@@ -190,7 +190,7 @@ pub fn checked_mul_overflow<T: TestUint>(context: simplex::TestContext) -> anyho
     )
 }
 
-pub fn mul_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn mul_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MUL_BOUND);
     let b = rand::thread_rng().gen_range(T::ZERO..T::MUL_BOUND);
 
@@ -202,7 +202,7 @@ pub fn mul_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result
     )
 }
 
-pub fn mul_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn mul_overflow<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let two = T::ONE + T::ONE;
     let b = rand::thread_rng().gen_range(two..=T::MAX);
 
@@ -215,7 +215,7 @@ pub fn mul_overflow<T: TestUint>(context: simplex::TestContext) -> anyhow::Resul
 }
 
 // div
-pub fn checked_div_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_div_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
     let b = rand::thread_rng().gen_range(T::ONE..=T::MAX);
 
@@ -227,7 +227,7 @@ pub fn checked_div_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow
     )
 }
 
-pub fn checked_div_by_zero<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn checked_div_by_zero<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
 
     run(
@@ -238,7 +238,7 @@ pub fn checked_div_by_zero<T: TestUint>(context: simplex::TestContext) -> anyhow
     )
 }
 
-pub fn div_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn div_fitting<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
     let b = rand::thread_rng().gen_range(T::ONE..=T::MAX);
 
@@ -250,7 +250,7 @@ pub fn div_fitting<T: TestUint>(context: simplex::TestContext) -> anyhow::Result
     )
 }
 
-pub fn div_by_zero<T: TestUint + 'static>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn div_by_zero<T: TestUint + 'static>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..=T::MAX);
 
     let expect = if TypeId::of::<T>() == TypeId::of::<u128>()
@@ -269,7 +269,7 @@ pub fn div_by_zero<T: TestUint + 'static>(context: simplex::TestContext) -> anyh
     )
 }
 
-pub fn gt_greater<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn gt_greater<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let b = rand::thread_rng().gen_range(T::ZERO..T::MAX);
     let a = rand::thread_rng().gen_range(b + T::ONE..=T::MAX);
 
@@ -281,7 +281,7 @@ pub fn gt_greater<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<
     )
 }
 
-pub fn gt_equal<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn gt_equal<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MAX);
 
     run(
@@ -292,7 +292,7 @@ pub fn gt_equal<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()
     )
 }
 
-pub fn gt_less<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn gt_less<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MAX);
     let b = rand::thread_rng().gen_range(a + T::ONE..=T::MAX);
 
@@ -304,7 +304,7 @@ pub fn gt_less<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()>
     )
 }
 
-pub fn ge_greater<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn ge_greater<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let b = rand::thread_rng().gen_range(T::ZERO..T::MAX);
     let a = rand::thread_rng().gen_range(b + T::ONE..=T::MAX);
 
@@ -316,7 +316,7 @@ pub fn ge_greater<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<
     )
 }
 
-pub fn ge_equal<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn ge_equal<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MAX);
 
     run(
@@ -327,7 +327,7 @@ pub fn ge_equal<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()
     )
 }
 
-pub fn ge_less<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()> {
+pub fn ge_less<T: TestUint>(context: TestContext) -> anyhow::Result<()> {
     let a = rand::thread_rng().gen_range(T::ZERO..T::MAX);
     let b = rand::thread_rng().gen_range(a + T::ONE..=T::MAX);
 
@@ -356,7 +356,7 @@ pub fn ge_less<T: TestUint>(context: simplex::TestContext) -> anyhow::Result<()>
 ///
 /// **Add a new scenario** (e.g. `checked_add_max_plus_one`):
 /// 1. Write the logic as a generic function above:
-///    `pub fn checked_add_max_plus_one<T: TestUint>(context: simplex::TestContext)
+///    `pub fn checked_add_max_plus_one<T: TestUint>(context: TestContext)
 ///    -> anyhow::Result<()> { ... }`.
 /// 2. Add its name to the `@stub` name list below (any position). That alone
 ///    generates a `#[simplex::test]` for it in every width that calls `uint_tests!`.
@@ -388,7 +388,7 @@ macro_rules! uint_tests {
     (@stub $t:ty; $($name:ident)+) => {
         $(
             #[simplex::test]
-            fn $name(context: simplex::TestContext) -> anyhow::Result<()> {
+            fn $name(context: simplex::elements::TestContext) -> anyhow::Result<()> {
                 $crate::common::uint::$name::<$t>(context)
             }
         )+

@@ -1,20 +1,22 @@
-use simplex::program::{Program, ProgramError, ProgramTrait};
-use simplex::provider::SimplicityNetwork;
+use simplex::elements::{
+    ElementsNetwork, FinalTransaction, OutPoint, PartialInput, PartialOutput, Program,
+    ProgramInput, Script, TestContext, Txid, UnitMode, Utxo,
+};
+use simplex::program::{ProgramError, ProgramTrait};
+use simplex::simplicityhl::WitnessValues;
 use simplex::simplicityhl::elements::confidential::{
     Asset, AssetBlindingFactor, Value, ValueBlindingFactor,
 };
+use simplex::simplicityhl::elements::opcodes;
 use simplex::simplicityhl::elements::pset::PartiallySignedTransaction;
-use simplex::simplicityhl::elements::{OutPoint, Script, Txid};
 use simplex::simplicityhl::simplicity::bit_machine::ExecutionError;
-use simplex::simplicityhl::{WitnessValues, elements};
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, ProgramInput, UTXO};
+use simplex::{Outcome, Rejection};
 
 use crate::common::confidential::blind;
-use crate::common::core::Expect;
 use crate::common::numerics::U256;
 
 const AMOUNT: u64 = 1_000;
-const OP_PUSHNUM_1: elements::opcodes::All = elements::opcodes::all::OP_PUSHNUM_1;
+const OP_PUSHNUM_1: opcodes::All = opcodes::all::OP_PUSHNUM_1;
 
 /// The input the program of a unit transaction spends.
 pub const SPENT_INPUT: usize = 0;
@@ -49,30 +51,89 @@ impl From<FinalTransaction> for UnitTx {
 }
 
 pub fn run(
+    context: &TestContext<UnitMode>,
     program: &Program,
     witness: impl Into<WitnessValues>,
     tx: impl Into<UnitTx>,
-) -> Result<(), ProgramError> {
-    let network = SimplicityNetwork::default_regtest();
+) -> Outcome {
+    let network = *context.get_network();
     let witness = witness.into();
-
     let UnitTx { tx, version } = tx.into();
 
     let ft = unit_transaction(program, witness.clone(), tx, network);
-    let (mut pst, _) = ft
-        .extract_pst()
-        .expect("every confidential input of a unit transaction carries its secrets");
+    let has_blinded_outputs = ft
+        .outputs()
+        .iter()
+        .any(|output| output.blinding_key.is_some());
 
-    commit_blinded_outputs(&ft, &mut pst);
+    // * `version` field is intentionally can be assigned different (not always 2)
+    // * blinded outputs fixed, but they can't be valid doe to randomness
+    match version.is_none() && !has_blinded_outputs {
+        true => {
+            context
+                .run_in(&ft, SPENT_INPUT)
+                .unwrap_or_else(|error| panic!("the case failed before the program ran: {error}"))
+        }
+        false => {
+            let (mut pst, _) = ft
+                .extract_pset()
+                .expect("every confidential input of a unit transaction carries its secrets");
 
-    if let Some(version) = version {
-        pst.global.tx_data.version = version;
+            commit_blinded_outputs(&ft, &mut pst);
+
+            if let Some(version) = version {
+                pst.global.tx_data.version = version;
+            }
+
+            classify(program.finalize(&pst, &witness, SPENT_INPUT, &network))
+        }
     }
+}
 
-    program
-        .finalize(&pst, &witness, 0, &network)
-        .map(|_| ())
-        .map(|_| ())
+#[track_caller]
+pub fn check(
+    context: &TestContext<UnitMode>,
+    program: &Program,
+    witness: impl Into<WitnessValues>,
+    expect: Outcome,
+) {
+    check_in(context, program, witness, UnitTx::default(), expect);
+}
+
+#[track_caller]
+pub fn check_in(
+    context: &TestContext<UnitMode>,
+    program: &Program,
+    witness: impl Into<WitnessValues>,
+    tx: impl Into<UnitTx>,
+    expect: Outcome,
+) {
+    let actual = run(context, program, witness, tx);
+
+    assert_eq!(actual, expect, "expected {expect}, got {actual}");
+}
+
+fn classify<T>(result: Result<T, ProgramError>) -> Outcome {
+    let execution = match result {
+        Ok(_) => return Outcome::Accepted,
+        Err(
+            ProgramError::InsufficientBudget { .. } | ProgramError::CostAboveConsensusMax { .. },
+        ) => {
+            return Outcome::Rejected(Rejection::Budget);
+        }
+        Err(ProgramError::Pruning(execution)) => execution,
+        Err(other) => panic!("the case failed before the program ran: {other}"),
+    };
+
+    let rejection = match execution {
+        ExecutionError::JetFailed(_) => Rejection::Assertion,
+        ExecutionError::ReachedFailNode(_) => Rejection::Panic,
+        ExecutionError::ReachedPrunedBranch(_) => Rejection::Unwrap,
+        ExecutionError::LimitExceeded(_) => Rejection::Resource,
+        other => panic!("program and environment disagree: {other}"),
+    };
+
+    Outcome::Rejected(rejection)
 }
 
 /// The transaction a case runs in when it gives none: [`default_input`] spent whole into one
@@ -84,7 +145,7 @@ pub fn default_tx() -> FinalTransaction {
     ft.add_output(PartialOutput::new(
         Script::from(vec![OP_PUSHNUM_1.into_u8()]),
         AMOUNT,
-        SimplicityNetwork::default_regtest().policy_asset(),
+        ElementsNetwork::default_regtest().policy_asset(),
     ));
 
     ft
@@ -92,11 +153,11 @@ pub fn default_tx() -> FinalTransaction {
 
 /// An explicit input of the policy asset, for a transaction that has none.
 fn default_input() -> PartialInput {
-    PartialInput::new(UTXO::explicit(
+    PartialInput::new(Utxo::explicit(
         OutPoint::new(Txid::from_byte_array([0xf0; 32]), 0),
         Script::new(),
         AMOUNT,
-        SimplicityNetwork::default_regtest().policy_asset(),
+        ElementsNetwork::default_regtest().policy_asset(),
     ))
 }
 
@@ -133,47 +194,11 @@ fn commit_blinded_outputs(ft: &FinalTransaction, pst: &mut PartiallySignedTransa
     }
 }
 
-/// A case that fails before the program runs (e.g. a malformed witness) panics instead of
-/// matching `expect`.
-#[track_caller]
-pub fn check(program: &Program, witness: impl Into<WitnessValues>, expect: Expect) {
-    check_in(program, witness, UnitTx::default(), expect);
-}
-
-/// A case that fails before the program runs (e.g. a malformed witness) panics instead of
-/// matching `expect`.
-#[track_caller]
-pub fn check_in(
-    program: &Program,
-    witness: impl Into<WitnessValues>,
-    tx: impl Into<UnitTx>,
-    expect: Expect,
-) {
-    match outcome(run(program, witness, tx)) {
-        Ok(actual) => assert_eq!(actual, expect, "unexpected program outcome"),
-        Err(error) => panic!("the case failed before the program ran: {error}"),
-    }
-}
-
-fn outcome(result: Result<(), ProgramError>) -> Result<Expect, ProgramError> {
-    let execution = match result {
-        Ok(()) => return Ok(Expect::Ok),
-        Err(ProgramError::Pruning(execution)) => execution,
-        Err(other) => return Err(other),
-    };
-
-    match execution {
-        ExecutionError::JetFailed(_) => Ok(Expect::AssertFailed),
-        ExecutionError::ReachedPrunedBranch(_) => Ok(Expect::PrunedBranch),
-        other => Err(ProgramError::Pruning(other)),
-    }
-}
-
 fn unit_transaction(
     program: &Program,
     witness: WitnessValues,
     tx: Option<FinalTransaction>,
-    network: SimplicityNetwork,
+    network: ElementsNetwork,
 ) -> FinalTransaction {
     let script = program.get_script_pubkey(&network);
     let program_input = ProgramInput::new(Box::new(program.clone()), witness);

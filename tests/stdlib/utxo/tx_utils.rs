@@ -8,7 +8,7 @@ use simplex::simplicityhl::elements::confidential::{
 use simplex::simplicityhl::elements::{
     AssetId, OutPoint, Script, TxOut, TxOutSecrets, Txid, WPubkeyHash,
 };
-use simplex::transaction::{FinalTransaction, PartialInput, PartialOutput, UTXO};
+use simplex::elements::{FinalTransaction, PartialInput, PartialOutput, Utxo};
 
 use crate::common::confidential::{Confidential1, blind, decode_point};
 use crate::common::unit::blinded_output;
@@ -280,7 +280,7 @@ pub fn input(repr: Repr, tag: u8, asset: AssetId) -> PartialInput {
         ValueBlindingFactor::zero()
     };
 
-    let mut utxo = UTXO::explicit(
+    let mut utxo = Utxo::explicit(
         OutPoint::new(Txid::from_byte_array([tag; 32]), 0),
         Script::from(vec![OP_1, tag]),
         amount,
